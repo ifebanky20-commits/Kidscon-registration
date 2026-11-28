@@ -5,6 +5,7 @@ export type EventRow = {
   location: string;
   date: string;
   is_open: boolean;
+  max_students: number;
   created_at: string;
 };
 export type SchoolRow = {
@@ -15,6 +16,7 @@ export type SchoolRow = {
   contact_person: string;
   phone: string;
   event_id: string | null;
+  verified_at: string | null;
   created_at: string;
 };
 export type StudentRow = {
@@ -99,6 +101,16 @@ export type Database = {
       };
     };
     Functions: {
+      is_kidscon_admin: { Args: never; Returns: boolean };
+      get_registration_confirmation: {
+        Args: { p_school_id: string; p_ticket_id: string };
+        Returns: RegistrationConfirmation | null;
+      };
+      resolve_school_ticket: { Args: { p_ticket_id: string }; Returns: string | null };
+      set_school_verification: {
+        Args: { p_school_id: string; p_verified: boolean };
+        Returns: string | null;
+      };
       submit_school_registration: {
         Args: {
           p_request_id: string;
@@ -122,10 +134,11 @@ export type Database = {
 };
 
 export type CountRelation = { count: number }[];
-export type SchoolCounts = Pick<SchoolRow, "id" | "name" | "created_at"> & {
+export type SchoolCounts = Pick<SchoolRow, "id" | "name" | "created_at" | "verified_at"> & {
   students: CountRelation;
 };
 export type SchoolSummary = Omit<SchoolRow, "event_id"> & {
+  events: Pick<EventRow, "name"> | null;
   students: CountRelation;
   teachers: CountRelation;
 };
@@ -135,3 +148,12 @@ export type SchoolDetails = SchoolRow & {
 };
 export type EventWithCounts = EventRow & { schools: CountRelation };
 export type ToastMessage = { type: "success" | "error"; msg: string };
+
+
+export type RegistrationConfirmation = {
+  schoolName: string;
+  eventName: string | null;
+  verifiedAt: string | null;
+  students: Pick<StudentRow, "name" | "gender" | "class">[];
+  teachers: Pick<TeacherRow, "name">[];
+};

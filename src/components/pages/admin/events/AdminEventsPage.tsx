@@ -2,16 +2,12 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-import { EventFormModal } from '@/components/pages/admin/events/EventFormModal';
+import { EventFormModal, type EventFormValues } from '@/components/pages/admin/events/EventFormModal';
 import { EventsSection } from '@/components/pages/admin/events/EventsSection';
 import { supabase } from '@/lib/supabase';
 import type { EventWithCounts, ToastMessage } from "@/types/database";
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
-// ── Toast helper ─────────────────────────────────────────────────────────────
-
-// ─────────────────────────────────────────────────────────────────────────────
+const emptyEventForm: EventFormValues = { name: "", location: "", date: "", maxStudents: "" };
 
 export default function AdminEventsPage() {
   // ── Events state ────────────────────────────────────────────────────────────
@@ -23,13 +19,13 @@ export default function AdminEventsPage() {
 
   // Create event modal
   const [createOpen, setCreateOpen] = useState(false);
-  const [form, setForm] = useState({ name: '', location: '', date: '' });
+  const [form, setForm] = useState(emptyEventForm);
   const [creating, setCreating] = useState(false);
 
   // Edit event modal
   const [editOpen, setEditOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<EventWithCounts | null>(null); // the event being edited
-  const [editForm, setEditForm] = useState({ name: '', location: '', date: '' });
+  const [editForm, setEditForm] = useState(emptyEventForm);
   const [saving, setSaving] = useState(false);
 
   // Toggle / delete busy state
@@ -40,7 +36,7 @@ export default function AdminEventsPage() {
     setEventsLoading(true);
     const { data, error } = await supabase
       .from('events')
-      .select('id, name, location, date, is_open, created_at, schools(count)')
+      .select('id, name, location, date, is_open, max_students, created_at, schools(count)')
       .order('date', { ascending: false });
     if (!error) setEvents(data || []);
     setEventsLoading(false);
@@ -62,10 +58,16 @@ export default function AdminEventsPage() {
     setCreating(true);
     setFormError(undefined);
     try {
-      const { error } = await supabase.from('events').insert({ name: form.name.trim(), location: form.location.trim(), date: form.date, is_open: true });
+      const { error } = await supabase.from('events').insert({
+        name: form.name.trim(),
+        location: form.location.trim(),
+        date: form.date,
+        is_open: true,
+        ...(form.maxStudents && { max_students: Number(form.maxStudents) }),
+      });
       if (error) throw error;
       setCreateOpen(false);
-      setForm({ name: '', location: '', date: '' });
+      setForm(emptyEventForm);
       showEventsToast('success', 'Event created successfully!');
       void fetchEvents();
     } catch {
@@ -97,7 +99,16 @@ export default function AdminEventsPage() {
     setSaving(true);
     setFormError(undefined);
     try {
-      const { error } = await supabase.from('events').update({ name: editForm.name.trim(), location: editForm.location.trim(), date: editForm.date }).eq('id', editTarget.id);
+      const { error } = await supabase.from('events').update({
+        name: editForm.name.trim(),
+        location: editForm.location.trim(),
+        date: editForm.date,
+        max_students: Number(editForm.maxStudents),
+      }).eq('id', editTarget.id);
+      if (error?.code === 'KC002') {
+        setFormError('Capacity must be at least the number of students already registered.');
+        return;
+      }
       if (error) throw error;
       setEditOpen(false);
       setEditTarget(null);
@@ -157,7 +168,7 @@ export default function AdminEventsPage() {
       <EventFormModal
         mode="create"
         isOpen={createOpen}
-        onClose={() => { setCreateOpen(false); setForm({ name: '', location: '', date: '' }); }}
+        onClose={() => { setCreateOpen(false); setForm(emptyEventForm); }}
         form={form}
         onFormChange={setForm}
         error={formError}

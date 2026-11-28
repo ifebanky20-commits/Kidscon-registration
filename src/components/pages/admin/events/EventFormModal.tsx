@@ -3,7 +3,9 @@ import { Loader2, Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import type { EventWithCounts } from "@/types/database";
-type EventFormValues = Pick<EventWithCounts, "name" | "location" | "date">;
+export type EventFormValues = Pick<EventWithCounts, "name" | "location" | "date"> & {
+  maxStudents: string;
+};
 
 interface EventFormModalProps {
   isOpen: boolean;
@@ -75,6 +77,28 @@ export function EventFormModal({
             onChange={(e) => onFormChange({ ...form, date: e.target.value })}
             className="h-12 px-4 rounded-xl bg-brand-wash border border-brand-line text-brand-ink focus:outline-none focus:ring-2 focus:ring-md-primary/40 text-sm font-medium transition"
           />
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <label htmlFor="event-student-capacity" className="text-xs font-medium uppercase tracking-widest text-brand-muted">
+            Student capacity
+          </label>
+          <input
+            id="event-student-capacity"
+            type="number"
+            min={1}
+            max={2147483647}
+            step={1}
+            required={mode === "edit"}
+            value={form.maxStudents}
+            onChange={(event) => onFormChange({ ...form, maxStudents: event.target.value })}
+            placeholder="20"
+            aria-describedby="event-capacity-help"
+            className="h-12 rounded-xl border border-brand-line bg-brand-wash px-4 text-sm font-medium text-brand-ink focus:outline-none focus:ring-2 focus:ring-md-primary/40"
+          />
+          <p id="event-capacity-help" className="text-sm text-brand-muted">
+            {mode === "create" ? "Maximum students across all schools. Leave blank to use 20." : "Maximum students across all schools."}
+          </p>
         </div>
 
         </fieldset>

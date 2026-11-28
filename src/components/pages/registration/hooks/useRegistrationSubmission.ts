@@ -26,10 +26,18 @@ export function useRegistrationSubmission(eventId: string | null, requestId: str
         totalStudents: data.students.length,
         schoolName: data.schoolInfo.name,
         registrationId: schoolId,
+        ticketId: requestId,
       });
       router.push("/confirmation");
     } catch (err) {
       const code = typeof err === "object" && err !== null && "code" in err ? err.code : undefined;
+      if (code === "KC001") {
+        const remaining = err && typeof err === "object" && "details" in err ? Number(err.details) : 0;
+        toast.error(remaining > 0
+          ? `Only ${remaining} student ${remaining === 1 ? "place is" : "places are"} left for this event. Reduce your student list and try again.`
+          : "This event is full.");
+        return;
+      }
       toast.error(code === "23505"
         ? "This registration was already submitted with different details. Restore the original details to recover your confirmation."
         : code === "22023"

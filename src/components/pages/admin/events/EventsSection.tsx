@@ -1,3 +1,4 @@
+import type { EventFormValues } from "@/components/pages/admin/events/EventFormModal";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { AdminPageHeading } from "@/components/pages/admin/ui/AdminPageHeading";
 import {
@@ -27,7 +28,7 @@ interface EventsSectionProps {
   handleDelete: (event: EventWithCounts) => Promise<void>;
   setEditTarget: (event: EventWithCounts | null) => void;
   setEditForm: (
-    form: Pick<EventWithCounts, "name" | "location" | "date">,
+    form: EventFormValues,
   ) => void;
   setEditOpen: (value: boolean) => void;
 }
@@ -160,6 +161,10 @@ export function EventsSection({
                     </div>
                   </div>
 
+                  <p className="text-sm text-brand-muted">
+                    Student capacity {event.max_students.toLocaleString()}
+                  </p>
+
                   {/* Shareable registration link */}
                   <div className="bg-brand-wash rounded-2xl px-4 py-3">
                     <p className="text-[10px] font-medium uppercase tracking-widest text-brand-muted/60 mb-1">
@@ -180,6 +185,7 @@ export function EventsSection({
                           name: event.name,
                           location: event.location,
                           date: event.date,
+                          maxStudents: String(event.max_students),
                         });
                         setEditOpen(true);
                       }}

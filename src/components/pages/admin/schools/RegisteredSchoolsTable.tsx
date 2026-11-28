@@ -1,12 +1,7 @@
-import {
-  ChevronRight,
-  School,
-  ShieldCheck,
-  ShieldOff,
-  Trash2,
-} from "lucide-react";
+import { School, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
+import { SchoolActions } from "@/components/pages/admin/schools/SchoolActions";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import {
@@ -19,36 +14,24 @@ import {
 } from "@/components/ui/Table";
 import type { SchoolSummary } from "@/types/database";
 
-import { normalizeSchoolName } from "@/lib/verifiedSchools";
-
 interface RegisteredSchoolsTableProps {
   loading: boolean;
   schools: SchoolSummary[];
   searchTerm: string;
-  verifiedNames: Map<string, string>;
-  verificationReady: boolean;
+  verifiedOnly: boolean;
   verifyingId: string | null;
-  handleVerifySchool: (
-    event: React.MouseEvent,
-    school: Pick<SchoolSummary, "id" | "name">,
-  ) => Promise<void>;
-  handleDeleteSchool: (
-    event: React.MouseEvent,
-    school: Pick<SchoolSummary, "id" | "name">,
-  ) => Promise<void>;
-  navigate: (path: string) => void;
+  handleVerifySchool: (school: SchoolSummary) => Promise<void>;
+  handleDeleteSchool: (school: SchoolSummary) => Promise<void>;
 }
 
 export function RegisteredSchoolsTable({
   loading,
   schools,
   searchTerm,
-  verifiedNames,
-  verificationReady,
+  verifiedOnly,
   verifyingId,
   handleVerifySchool,
   handleDeleteSchool,
-  navigate,
 }: RegisteredSchoolsTableProps) {
   return (
     <Table className="min-w-max whitespace-nowrap bg-brand-surface">
@@ -63,7 +46,7 @@ export function RegisteredSchoolsTable({
           <TableHead className="py-5 font-semibold text-center">
             Teachers
           </TableHead>
-          <TableHead className="py-5 font-semibold">Date Registered</TableHead>
+          <TableHead className="py-5 font-semibold">{verifiedOnly ? "Date Verified" : "Date Registered"}</TableHead>
           <TableHead className="py-5 font-semibold text-center">
             Verified
           </TableHead>
@@ -110,19 +93,17 @@ export function RegisteredSchoolsTable({
             >
               {searchTerm
                 ? `No schools found matching "${searchTerm}".`
-                : "No schools have registered yet."}
+                : verifiedOnly ? "No schools have been verified for this selection." : "No schools have registered yet."}
             </TableCell>
           </TableRow>
         ) : (
           schools.map((school) => {
-            const isVerified =
-              verifiedNames.has(normalizeSchoolName(school.name));
+            const isVerified = Boolean(school.verified_at);
             const isVerifying = verifyingId === school.id;
             return (
               <TableRow
                 key={school.id}
-                className="group cursor-pointer border-brand-line/70 transition-colors hover:bg-brand-soft"
-                onClick={() => navigate(`/admin/schools/${school.id}`)}
+                className="group border-brand-line/70 transition-colors hover:bg-brand-soft"
               >
                 <TableCell className="py-5 font-medium text-brand-ink">
                   <div className="flex items-center gap-2">
@@ -130,12 +111,12 @@ export function RegisteredSchoolsTable({
                       size={16}
                       className="shrink-0 text-brand-primary"
                     />
-                    <span>{school.name}</span>
-                    {isVerified && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-tint px-2 py-0.5 text-[10px] font-medium tracking-wide text-brand-primary">
-                        <ShieldCheck size={10} /> Verified
-                      </span>
-                    )}
+                    <div>
+                      <Link className="hover:underline" href={`/admin/schools/${school.id}`}>
+                        {school.name}
+                      </Link>
+                      {school.events && <p className="text-xs text-brand-muted">{school.events.name}</p>}
+                    </div>
                   </div>
                 </TableCell>
                 <TableCell className="py-5 font-medium text-brand-muted">
@@ -160,81 +141,31 @@ export function RegisteredSchoolsTable({
                   </span>
                 </TableCell>
                 <TableCell className="py-5 font-medium text-brand-muted">
-                  {new Date(school.created_at).toLocaleDateString()}
+                  {new Date(verifiedOnly && school.verified_at ? school.verified_at : school.created_at).toLocaleDateString()}
                 </TableCell>
                 <TableCell className="text-center py-5">
-                  <button
-                    onClick={(e) => handleVerifySchool(e, school)}
-                    disabled={!verificationReady || verifyingId !== null}
-                    title={
-                      isVerified
-                        ? "Click to unverify this school"
-                        : "Click to verify this school"
-                    }
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold tracking-wide transition-all duration-200 border ${
-                      isVerifying
-                        ? "cursor-wait border-brand-line bg-brand-soft text-brand-muted"
-                        : isVerified
-                          ? "group/vbtn border-brand-line bg-brand-tint text-brand-primary hover:border-brand-red/30 hover:bg-brand-red/10 hover:text-brand-red"
-                          : "border-brand-line bg-brand-surface text-brand-muted hover:border-brand-line hover:bg-brand-wash hover:text-brand-primary"
-                    }`}
-                  >
-                    {isVerifying ? (
-                      <>
-                        <div className="w-3 h-3 border-2 border-current/30 border-t-current rounded-full animate-spin" />
-                        <span>Saving…</span>
-                      </>
-                    ) : isVerified ? (
-                      <>
-                        <ShieldCheck
-                          size={12}
-                          className="group-hover/vbtn:hidden"
-                        />
-                        <ShieldOff
-                          size={12}
-                          className="hidden group-hover/vbtn:block"
-                        />
-                        <span className="group-hover/vbtn:hidden">
-                          Verified
-                        </span>
-                        <span className="hidden group-hover/vbtn:block">
-                          Unverify
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <ShieldCheck size={12} />
-                        <span>Verify</span>
-                      </>
-                    )}
-                  </button>
+                  {isVerified ? (
+                    <span className="inline-flex items-center gap-1 text-sm text-brand-primary">
+                      <ShieldCheck size={15} /> Verified
+                    </span>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void handleVerifySchool(school)}
+                      disabled={verifyingId !== null}
+                    >
+                      {isVerifying ? "Saving…" : "Verify"}
+                    </Button>
+                  )}
                 </TableCell>
                 <TableCell className="sticky right-0 bg-brand-surface py-3 text-right transition-colors duration-200 group-hover:bg-brand-soft">
-                  <div className="flex items-center justify-end gap-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      asChild
-                      className="bg-brand-tint/60 text-brand-primary transition-opacity hover:bg-brand-tint md:opacity-0 md:group-hover:opacity-100"
-                    >
-                      <Link
-                        href={`/admin/schools/${school.id}`}
-                        className="gap-2"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        Details <ChevronRight size={16} />
-                      </Link>
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={(e) => handleDeleteSchool(e, school)}
-                      className="text-brand-red transition-opacity hover:bg-brand-red/10 hover:text-brand-red md:opacity-0 md:group-hover:opacity-100"
-                      aria-label={`Delete ${school.name}`}
-                    >
-                      <Trash2 size={16} />
-                    </Button>
-                  </div>
+                  <SchoolActions
+                    school={school}
+                    onDelete={() => void handleDeleteSchool(school)}
+                    onUnverify={isVerified ? () => void handleVerifySchool(school) : undefined}
+                    verificationBusy={verifyingId !== null}
+                  />
                 </TableCell>
               </TableRow>
             );

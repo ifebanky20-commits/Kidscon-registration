@@ -2,6 +2,7 @@ type RegistrationReceipt = {
   totalStudents: number;
   schoolName: string;
   registrationId: string;
+  ticketId?: string;
 };
 
 const receiptKey = "kidscon_registration_receipt";
