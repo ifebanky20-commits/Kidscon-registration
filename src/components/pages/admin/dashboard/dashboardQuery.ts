@@ -9,7 +9,7 @@ async function getDashboard(eventId: string | null, signal: AbortSignal) {
   let schools = supabase.from("schools").select("id", { count: "exact", head: true });
   let recent = supabase
     .from("schools")
-    .select("id, name, created_at, students(count)")
+    .select("id, name, created_at, verified_at, students(count)")
     .order("created_at", { ascending: false })
     .limit(5);
 
@@ -25,16 +25,21 @@ async function getDashboard(eventId: string | null, signal: AbortSignal) {
         .eq("schools.event_id", eventId)
     : supabase.from("students").select("id", { count: "exact", head: true });
 
-  const [schoolResult, studentResult, recentResult] = await Promise.all([
+  let verified = supabase.from("schools").select("id", { count: "exact", head: true })
+    .not("verified_at", "is", null);
+  if (eventId) verified = verified.eq("event_id", eventId);
+  const [schoolResult, studentResult, recentResult, verifiedResult] = await Promise.all([
     schools.abortSignal(signal),
     students.abortSignal(signal),
     recent.abortSignal(signal),
+    verified.abortSignal(signal),
   ]);
 
-  const error = schoolResult.error ?? studentResult.error ?? recentResult.error;
+  const error = schoolResult.error ?? studentResult.error ?? recentResult.error ?? verifiedResult.error;
   if (error) throw error;
 
   return {
+    verifiedSchools: verifiedResult.count ?? 0,
     totalSchools: schoolResult.count ?? 0,
     totalStudents: studentResult.count ?? 0,
     recent: recentResult.data ?? [],
@@ -60,5 +65,7 @@ export function useDashboard(eventId: string | null) {
   return useQuery({
     queryKey: [...dashboardQueryKey, eventId],
     queryFn: ({ signal }) => getDashboard(eventId, signal),
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
 }

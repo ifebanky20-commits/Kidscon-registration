@@ -4,17 +4,14 @@ import * as XLSX from "xlsx";
 import { useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 
-import {
-  MAX_STUDENTS,
-  type RegistrationForm,
-} from "@/components/pages/registration/schema";
+import type { RegistrationForm } from "@/components/pages/registration/schema";
 
 type StudentImportForm = Pick<
   UseFormReturn<RegistrationForm>,
   "getValues" | "setValue"
 >;
 
-export function useStudentImport({ getValues, setValue }: StudentImportForm) {
+export function useStudentImport({ getValues, setValue }: StudentImportForm, maxStudents: number) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadError, setUploadError] = useState("");
   const [uploadCount, setUploadCount] = useState<number | null>(null);
@@ -94,11 +91,11 @@ export function useStudentImport({ getValues, setValue }: StudentImportForm) {
         const newOnes = parsed.filter(
           (s) => !existing.has(s.name.toLowerCase()),
         );
-        const available = MAX_STUDENTS - prevStudents.length;
+        const available = maxStudents - prevStudents.length;
 
         if (available <= 0) {
           setUploadError(
-            `Maximum of ${MAX_STUDENTS} students reached. No new students were added.`,
+            `Maximum of ${maxStudents} students reached. No new students were added.`,
           );
           return;
         }
@@ -106,14 +103,14 @@ export function useStudentImport({ getValues, setValue }: StudentImportForm) {
         const trimmed = newOnes.slice(0, available);
         if (trimmed.length < newOnes.length) {
           setUploadError(
-            `Only ${trimmed.length} student(s) added — maximum of ${MAX_STUDENTS} students reached.`,
+            `Only ${trimmed.length} student(s) added — maximum of ${maxStudents} students reached.`,
           );
         }
 
         setValue("students", [...prevStudents, ...trimmed], {
           shouldValidate: true,
         });
-        setUploadCount(parsed.length);
+        setUploadCount(trimmed.length);
         if (skipped.length)
           setUploadError(`${skipped.length} row(s) skipped (missing name).`);
       } catch {

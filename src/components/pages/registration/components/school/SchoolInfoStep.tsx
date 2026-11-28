@@ -1,6 +1,4 @@
 import {
-  House,
-  School,
   ShieldCheck
 } from "lucide-react";
 import { useFormContext, useWatch } from "react-hook-form";
@@ -26,23 +24,10 @@ export function SchoolInfoStep() {
           {...register("schoolInfo.name")}
           error={errors.schoolInfo?.name?.message}
         />
-        {(schoolName || "").trim() && (
-          <div
-            className={`flex items-center gap-1.5 mt-2 ml-4 text-xs font-semibold transition-all ${isVerified
-              ? "text-brand-primary"
-              : "text-brand-muted/60"
-              }`}
-          >
-            {isVerified ? (
-              <>
-                <ShieldCheck size={13} /> Verified School
-              </>
-            ) : (
-              <>
-                <House size={13} /> Not yet on verified list
-              </>
-            )}
-          </div>
+        {isVerified && (
+          <span className="mt-2 ml-4 flex items-center gap-1.5 text-xs font-semibold text-brand-primary">
+            <ShieldCheck size={13} /> Recognized school name
+          </span>
         )}
       </div>
       <div className="group">

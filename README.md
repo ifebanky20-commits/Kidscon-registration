@@ -18,6 +18,16 @@ The migration uses trusted Supabase Auth app metadata for authorization. Give ea
 
 Coordinate the database migration and frontend deployment in one release window. The migration removes direct anonymous writes to schools and attendees, and the new frontend calls the transactional RPCs. Older registration pages need to reload after deployment.
 
+## Event check-in and session settings
+
+After the registration-integrity migration, apply `supabase/migrations/20261128000000_event_school_check_in.sql` before deploying the check-in UI. It consolidates matching school names within the same event using case-insensitive matching and normalized whitespace. The earliest registration supplies the contact details. Students and teachers from all matching records move to the retained school. Historical school IDs still resolve in the admin roster. Older PDFs carry a text-only QR payload, while newly issued PDFs link to the public confirmation and the roster for that ticket.
+
+The database limits admin privileges to eight hours from sign-in and rejects revoked sessions. Supabase still handles access-token expiry and refresh-token rotation. In the hosted project's Auth settings, use a one-hour JWT expiration and enable refresh-token rotation. Set the session time-box to eight hours where the plan supports it so Supabase stops refreshing expired sessions as well. See the [Supabase session settings](https://supabase.com/docs/guides/auth/sessions).
+
+## Event student capacity
+
+Apply `supabase/migrations/20261129000000_event_student_capacity.sql` before deploying the event capacity field. New events default to 20 students across all schools. Existing events keep all enrollments, and events above 20 start with capacity equal to their current enrollment. Event admins can raise the capacity in the edit form.
+
 ## Search and social previews
 
 Set `SITE_URL` to the public website origin before building. Vercel deployments can also use the production project URL supplied by Vercel. The origin is used for canonical links, social images, and `/sitemap.xml`.

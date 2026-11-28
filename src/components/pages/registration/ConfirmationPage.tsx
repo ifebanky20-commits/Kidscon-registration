@@ -1,5 +1,7 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
+import QRCode from "qrcode";
 import { PDFDownloadLink } from "@react-pdf/renderer";
 import { Check, Download, LoaderCircle, Ticket } from "lucide-react";
 import Link from "next/link";
@@ -15,7 +17,23 @@ export default function ConfirmationPage() {
     totalStudents = 0,
     schoolName = "",
     registrationId = "",
+    ticketId,
   } = registration ?? {};
+
+  const confirmationPath = ticketId
+    ? `/confirmation/${registrationId}#${ticketId}`
+    : `/admin/schools/${registrationId}`;
+
+  const { data: qrCodeData, isError: qrError } = useQuery({
+    queryKey: ["ticketQr", confirmationPath],
+    enabled: Boolean(schoolName && registrationId),
+    gcTime: 0,
+    queryFn: () => QRCode.toDataURL(new URL(confirmationPath, window.location.origin).href, {
+      width: 320,
+      margin: 4,
+      color: { dark: "#007C43", light: "#FFFFFF" },
+    }),
+  });
 
   if (!schoolName || !registrationId) {
     return (
@@ -107,37 +125,47 @@ export default function ConfirmationPage() {
           <p className="mt-4 text-sm leading-7 text-brand-muted">
             Save a copy of your PDF ticket. It includes your registration
             details and QR code for check-in.
+            {ticketId && (
+              <> <Link className="font-medium underline" href={confirmationPath}>View registration roster</Link></>
+            )}
           </p>
-          <PDFDownloadLink
-            document={
-              <RegistrationTicketPDF
-                schoolName={schoolName}
-                totalStudents={totalStudents}
-                registrationId={registrationId}
-              />
-            }
-            fileName={`KIDSCON_Ticket_${schoolName.replace(/\s+/g, "_")}.pdf`}
-            className="mt-6 flex min-h-12 items-center justify-center gap-3 rounded-xl bg-brand-action px-5 py-3 text-sm font-medium text-white transition hover:bg-brand-action-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-primary"
-          >
-            {({ loading, error }) =>
-              error ? (
-                "Ticket unavailable — please refresh to retry"
-              ) : loading ? (
-                <>
-                  <LoaderCircle
-                    size={18}
-                    className="motion-safe:animate-spin"
-                    aria-hidden="true"
-                  />{" "}
-                  Preparing ticket…
-                </>
-              ) : (
-                <>
-                  <Download size={18} aria-hidden="true" /> Download PDF ticket
-                </>
-              )
-            }
-          </PDFDownloadLink>
+          {qrCodeData ? (
+            <PDFDownloadLink
+              document={
+                <RegistrationTicketPDF
+                  schoolName={schoolName}
+                  totalStudents={totalStudents}
+                  registrationId={registrationId}
+                  qrCodeData={qrCodeData}
+                />
+              }
+              fileName={`KIDSCON_Ticket_${schoolName.replace(/\s+/g, "_")}.pdf`}
+              className="mt-6 flex min-h-12 items-center justify-center gap-3 rounded-xl bg-brand-action px-5 py-3 text-sm font-medium text-white transition hover:bg-brand-action-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-primary"
+            >
+              {({ loading, error }) =>
+                error ? (
+                  "Ticket unavailable — please refresh to retry"
+                ) : loading ? (
+                  <>
+                    <LoaderCircle
+                      size={18}
+                      className="motion-safe:animate-spin"
+                      aria-hidden="true"
+                    />{" "}
+                    Preparing ticket…
+                  </>
+                ) : (
+                  <>
+                    <Download size={18} aria-hidden="true" /> Download PDF ticket
+                  </>
+                )
+              }
+            </PDFDownloadLink>
+          ) : (
+            <p className="mt-6 text-sm text-brand-muted" role={qrError ? "alert" : "status"}>
+              {qrError ? "Ticket unavailable. Refresh to retry." : "Preparing ticket…"}
+            </p>
+          )}
           <Link
             href="/events"
             className="mt-4 flex min-h-12 items-center justify-center rounded-xl border border-brand-line px-5 text-sm font-medium hover:bg-brand-wash focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-primary"

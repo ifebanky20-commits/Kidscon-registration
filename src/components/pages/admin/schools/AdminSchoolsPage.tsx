@@ -5,19 +5,14 @@ import {
   CalendarDays,
   ChevronDown,
   Download,
-  GitMerge,
   House,
-  School,
   Search,
-  Users,
   X,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { useEffect, useState } from "react";
 
-import { MergeSchoolsModal } from "@/components/pages/admin/schools/MergeSchoolsModal";
 import { RegisteredSchoolsTable } from "@/components/pages/admin/schools/RegisteredSchoolsTable";
 import { useEvent } from "@/components/pages/admin/events/event-context";
 import {
@@ -31,23 +26,21 @@ import Pagination from "@/components/ui/Pagination";
 import { supabase } from "@/lib/supabase";
 import type { SchoolSummary } from "@/types/database";
 import { deleteRegisteredSchool } from "@/components/pages/admin/schools/deleteRegisteredSchool";
-import { dashboardQueryKey } from "@/components/pages/admin/dashboard/dashboardQuery";
-import { addVerifiedSchool, normalizeSchoolName, removeVerifiedSchool, verifiedSchoolsKey, verifiedSchoolsQuery } from "@/lib/verifiedSchools";
+import { dashboardQueryKey, useDashboard } from "@/components/pages/admin/dashboard/dashboardQuery";
 import {
   getRegisteredSchoolsForExport,
   getRegisteredSchoolsPage,
   registeredSchoolsKey,
   schoolsPageSize,
+  setSchoolVerification,
 } from "@/components/pages/admin/schools/registeredSchools";
 import { getErrorMessage } from "@/utils/error";
 import { Card, CardContent } from "@/components/ui/Card";
 
-export default function AdminSchoolsPage() {
-  const router = useRouter();
+export default function AdminSchoolsPage({ verifiedOnly = false }: { verifiedOnly?: boolean }) {
   const queryClient = useQueryClient();
 
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
-  const [mergeOpen, setMergeOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
@@ -68,26 +61,23 @@ export default function AdminSchoolsPage() {
     return () => clearTimeout(t);
   }, [searchTerm]);
 
-  const { data: verifiedSchools = [], isSuccess: verificationReady } = useQuery(verifiedSchoolsQuery);
-  const verifiedNames = new Map(verifiedSchools.map((school) => [normalizeSchoolName(school.name), school.id]));
+  const { data: overview } = useDashboard(selectedEventId);
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
 
   const handleVerifySchool = async (
-    e: React.MouseEvent,
-    school: Pick<SchoolSummary, "id" | "name">,
+    school: Pick<SchoolSummary, "id" | "name" | "verified_at">,
   ) => {
-    e.stopPropagation();
-    if (!verificationReady) return;
-    const key = normalizeSchoolName(school.name);
-    const existingId = verifiedNames.get(key);
     setVerifyingId(school.id);
     try {
-      if (existingId) {
-        await removeVerifiedSchool(existingId);
-      } else {
-        await addVerifiedSchool(school.name.trim());
+      await setSchoolVerification(school.id, !school.verified_at);
+      if (verifiedOnly && schools.length === 1 && page > 0) {
+        setPage(page - 1);
       }
-      await queryClient.invalidateQueries({ queryKey: verifiedSchoolsKey });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: registeredSchoolsKey }),
+        queryClient.invalidateQueries({ queryKey: dashboardQueryKey }),
+        queryClient.invalidateQueries({ queryKey: ["registrationConfirmation", school.id] }),
+      ]);
     } catch (err) {
       toast.error(getErrorMessage(err) || "Couldn’t update school verification.");
     } finally {
@@ -95,21 +85,29 @@ export default function AdminSchoolsPage() {
     }
   };
 
-  const filters = { eventId: selectedEventId, category: selectedCategory };
+  const filters = { eventId: selectedEventId, category: selectedCategory, verifiedOnly };
   const {
     data: schoolsData,
     isLoading: loading,
     isError,
+    error,
     refetch,
   } = useQuery({
-    queryKey: [...registeredSchoolsKey, page, debouncedSearch, selectedEventId, selectedCategory],
+    queryKey: [...registeredSchoolsKey, page, debouncedSearch, selectedEventId, selectedCategory, verifiedOnly],
     queryFn: ({ signal }) =>
       getRegisteredSchoolsPage({ ...filters, search: debouncedSearch }, page, signal),
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
 
   const schools = schoolsData?.schools || [];
   const totalCount = schoolsData?.totalCount || 0;
   const pageCount = Math.max(1, Math.ceil(totalCount / schoolsPageSize));
+
+  const pageUnavailable = page > 0 && (
+    (error && "code" in error && error.code === "PGRST103") ||
+    (schoolsData && page >= pageCount)
+  );
 
   // Real-time subscriptions
   useEffect(() => {
@@ -133,11 +131,6 @@ export default function AdminSchoolsPage() {
         () =>
           queryClient.invalidateQueries({ queryKey: registeredSchoolsKey }),
       )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "available_schools" },
-        () => queryClient.invalidateQueries({ queryKey: verifiedSchoolsKey }),
-      )
       .subscribe();
 
     return () => {
@@ -146,10 +139,8 @@ export default function AdminSchoolsPage() {
   }, [queryClient]);
 
   const handleDeleteSchool = async (
-    e: React.MouseEvent,
     school: Pick<SchoolSummary, "id" | "name">,
   ) => {
-    e.stopPropagation();
     if (
       !window.confirm(
         `Delete "${school.name}" and all its student/teacher records? This cannot be undone.`,
@@ -228,10 +219,10 @@ export default function AdminSchoolsPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-3xl font-medium tracking-[-0.045em] text-brand-ink sm:text-4xl">
-            Registered schools
+            {verifiedOnly ? "Verified schools" : "Registered schools"}
           </h1>
           <p className="mt-3 text-sm leading-7 text-brand-muted">
-            Browse, verify and manage the schools taking part in KIDSCON.
+            {verifiedOnly ? "Schools verified at event check-in." : "Browse, verify and manage the schools taking part in KIDSCON."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -265,13 +256,6 @@ export default function AdminSchoolsPage() {
             </div>
           )}
 
-          <Button
-            onClick={() => setMergeOpen(true)}
-            variant="outline"
-            className="h-11 gap-2 rounded-xl border-brand-line px-4 text-brand-ink hover:bg-brand-soft"
-          >
-            <GitMerge size={17} /> Merge duplicates
-          </Button>
         </div>
       </div>
 
@@ -282,15 +266,13 @@ export default function AdminSchoolsPage() {
         {[
           {
             label: "Registered schools",
-            value: 10,
-            icon: House,
+            value: overview?.totalSchools ?? "—",
             detail: "Schools taking part",
           },
           {
             label: "Verified schools",
-            value: 3,
-            icon: Users,
-            detail: "Verified schools",
+            value: overview?.verifiedSchools ?? "—",
+            detail: "Schools verified at check-in",
           },
         ].map(({ label, value, detail }) => (
           <Card
@@ -445,7 +427,14 @@ export default function AdminSchoolsPage() {
         </span>
       </div>
 
-      {isError && !schoolsData ? (
+      {pageUnavailable ? (
+        <div role="status" className="rounded-xl border border-brand-line p-5">
+          <p>The school list has changed.</p>
+          <Button variant="outline" className="mt-3" onClick={() => setPage(0)}>
+            Return to first page
+          </Button>
+        </div>
+      ) : isError && !schoolsData ? (
         <div role="alert" className="rounded-xl border border-brand-line p-5">
           <p>Couldn’t load registered schools.</p>
           <Button variant="outline" className="mt-3" onClick={() => void refetch()}>
@@ -458,30 +447,18 @@ export default function AdminSchoolsPage() {
             loading={loading}
             schools={schools}
             searchTerm={searchTerm}
-            verifiedNames={verifiedNames}
-            verificationReady={verificationReady}
             verifyingId={verifyingId}
             handleVerifySchool={handleVerifySchool}
             handleDeleteSchool={handleDeleteSchool}
-            navigate={(path) => router.push(path)}
+            verifiedOnly={verifiedOnly}
           />
         </div>
       )}
 
-      {!loading && schools.length > 0 && (
+      {!pageUnavailable && !loading && pageCount > 1 && (
         <Pagination page={page} pageCount={pageCount} onPageChange={setPage} />
       )}
 
-      {mergeOpen && (
-        <MergeSchoolsModal
-          eventId={selectedEventId}
-          onClose={() => setMergeOpen(false)}
-          onMerged={() => {
-            void queryClient.invalidateQueries({ queryKey: registeredSchoolsKey });
-            void queryClient.invalidateQueries({ queryKey: dashboardQueryKey });
-          }}
-        />
-      )}
     </div>
   );
 }

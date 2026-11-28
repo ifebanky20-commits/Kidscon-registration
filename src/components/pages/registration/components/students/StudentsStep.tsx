@@ -4,10 +4,7 @@ import { useFormContext } from "react-hook-form";
 import { AddStudentModal } from "@/components/pages/registration/components/students/AddStudentModal";
 import { useRegistrationStudents } from "@/components/pages/registration/hooks/useRegistrationStudents";
 import { useStudentImport } from "@/components/pages/registration/hooks/useStudentImport";
-import {
-  MAX_STUDENTS,
-  type RegistrationForm,
-} from "@/components/pages/registration/schema";
+import type { RegistrationForm } from "@/components/pages/registration/schema";
 import { Button } from "@/components/ui/Button";
 import {
   Table,
@@ -18,11 +15,11 @@ import {
   TableRow,
 } from "@/components/ui/Table";
 
-export function StudentsStep() {
+export function StudentsStep({ maxStudents }: { maxStudents: number }) {
   const form = useFormContext<RegistrationForm>();
-  const { fileInputRef, handleExcelUpload, uploadError, setUploadError, uploadCount, setUploadCount } = useStudentImport(form);
+  const { fileInputRef, handleExcelUpload, uploadError, setUploadError, uploadCount, setUploadCount } = useStudentImport(form, maxStudents);
   const { studentFields, removeStudent, isAtStudentLimit, isStudentModalOpen, setIsStudentModalOpen,
-    newStudent, setNewStudent, handleAddStudent } = useRegistrationStudents(form.control);
+    newStudent, setNewStudent, handleAddStudent } = useRegistrationStudents(form.control, maxStudents);
   return (
     <div
       key="step2"
@@ -47,13 +44,14 @@ export function StudentsStep() {
             </span>
             <span className="text-brand-muted/60 text-base font-medium">
               {" "}
-              / {MAX_STUDENTS}
+              / {maxStudents}
             </span>
           </p>
           {isAtStudentLimit && (
             <p className="text-xs font-semibold text-md-error mt-1 flex items-center gap-1">
-              <AlertCircle size={12} /> Maximum of {MAX_STUDENTS} students
-              reached
+              <AlertCircle size={12} /> {studentFields.length > maxStudents
+                ? `Remove ${studentFields.length - maxStudents} to continue.`
+                : `Maximum of ${maxStudents} students reached.`}
             </p>
           )}
         </div>
@@ -80,13 +78,6 @@ export function StudentsStep() {
           </Button>
         </div>
       </div>
-
-      {isAtStudentLimit && (
-        <div className="flex items-center gap-2 bg-md-error/10 text-md-error p-3 rounded-xl text-sm font-semibold">
-          <AlertCircle size={16} /> You've reached the maximum of {MAX_STUDENTS}{" "}
-          students allowed per registration.
-        </div>
-      )}
 
       {uploadCount !== null && !uploadError && (
         <div className="flex items-center gap-2 bg-brand-wash text-brand-primary p-3 rounded-xl text-sm font-semibold">

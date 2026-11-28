@@ -25,7 +25,7 @@ export default function AdminLayout({ children }: PropsWithChildren) {
       <aside className="hidden lg:flex flex-col w-64 bg-brand-surface border-r border-brand-line text-md-on-background relative z-20 transition-all">
         <div className="h-20 flex items-center px-6 border-b border-brand-line relative">
           <Link
-            href="/"
+            href="/admin"
             className="flex items-center gap-3 active:scale-95 transition-transform"
           >
             <KidsconLogo />

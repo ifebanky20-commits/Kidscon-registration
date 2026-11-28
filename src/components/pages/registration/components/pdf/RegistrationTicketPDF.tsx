@@ -6,9 +6,6 @@ import {
   Text,
   View,
 } from "@react-pdf/renderer";
-import QRCode from "qrcode";
-
-import { useEffect, useState } from "react";
 
 const styles = StyleSheet.create({
   page: {
@@ -107,24 +104,13 @@ export default function RegistrationTicketPDF({
   schoolName,
   totalStudents,
   registrationId,
+  qrCodeData,
 }: {
   schoolName: string;
   totalStudents: number;
   registrationId: string;
+  qrCodeData: string;
 }) {
-  const [qrCodeData, setQrCodeData] = useState<string | null>(null);
-
-  useEffect(() => {
-    const dataString = `KIDSCON-REG:${registrationId || "PENDING"}|SCHOOL:${schoolName}`;
-    QRCode.toDataURL(dataString, {
-      width: 300,
-      margin: 1,
-      color: { dark: "#007C43", light: "#FFFFFF" },
-    })
-      .then((url) => setQrCodeData(url))
-      .catch((err) => console.error("QR Code generation failed:", err));
-  }, [schoolName, registrationId]);
-
   return (
     <Document>
       <Page size="A4" style={styles.page}>
@@ -134,7 +120,7 @@ export default function RegistrationTicketPDF({
             <Text style={styles.subtitle}>Official Entry Pass</Text>
           </View>
           <View style={styles.qrContainer}>
-            {qrCodeData && <Image src={qrCodeData} style={styles.qrCode} />}
+            <Image src={qrCodeData} style={styles.qrCode} />
             <Text style={styles.qrText}>
               {registrationId?.slice(0, 8).toUpperCase() || "N/A"}
             </Text>

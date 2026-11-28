@@ -7,13 +7,14 @@ import {
   CalendarDays,
   ChevronRight,
   School,
-  Trash2,
+  ShieldCheck,
   Users,
   House,
   PieChart,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
 
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -31,13 +32,14 @@ import {
   TableRow,
 } from "@/components/ui/Table";
 import { dashboardQueryKey, useDashboard } from "@/components/pages/admin/dashboard/dashboardQuery";
-import { registeredSchoolsKey } from "@/components/pages/admin/schools/registeredSchools";
+import { SchoolActions } from "@/components/pages/admin/schools/SchoolActions";
+import { registeredSchoolsKey, setSchoolVerification } from "@/components/pages/admin/schools/registeredSchools";
 import { deleteRegisteredSchool } from "@/components/pages/admin/schools/deleteRegisteredSchool";
 import type { SchoolCounts } from "@/types/database";
 import { getErrorMessage } from "@/utils/error";
 
 export default function AdminDashboard() {
-  const router = useRouter();
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
 
   const { events, selectedEventId, setSelectedEventId } = useEvent();
 
@@ -50,13 +52,11 @@ export default function AdminDashboard() {
   };
 
   const handleDeleteSchool = async (
-    e: React.MouseEvent,
     school: SchoolCounts,
   ) => {
-    e.stopPropagation();
     if (
       !window.confirm(
-        `Delete "${school.name}" and all its student records? This cannot be undone.`,
+        `Delete "${school.name}" and all its student and teacher records? This cannot be undone.`,
       )
     )
       return;
@@ -68,6 +68,22 @@ export default function AdminDashboard() {
     } finally {
       void queryClient.invalidateQueries({ queryKey: dashboardQueryKey });
       void queryClient.invalidateQueries({ queryKey: registeredSchoolsKey });
+    }
+  };
+
+  const verifySchool = async (school: SchoolCounts) => {
+    setVerifyingId(school.id);
+    try {
+      await setSchoolVerification(school.id, !school.verified_at);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: dashboardQueryKey }),
+        queryClient.invalidateQueries({ queryKey: registeredSchoolsKey }),
+        queryClient.invalidateQueries({ queryKey: ["registrationConfirmation", school.id] }),
+      ]);
+    } catch {
+      toast.error("Couldn’t update school verification.");
+    } finally {
+      setVerifyingId(null);
     }
   };
 
@@ -203,6 +219,7 @@ export default function AdminDashboard() {
               <TableHead className="py-5 font-semibold">
                 Date Registered
               </TableHead>
+              <TableHead className="py-5 text-center font-semibold">Verified</TableHead>
               <TableHead className="py-5 text-right font-semibold">
                 Actions
               </TableHead>
@@ -215,13 +232,14 @@ export default function AdminDashboard() {
                   <TableCell className="py-5"><Skeleton className="h-4 w-36" /></TableCell>
                   <TableCell><Skeleton className="h-5 w-10 rounded-full" /></TableCell>
                   <TableCell><Skeleton className="h-4 w-24" /></TableCell>
+                  <TableCell><Skeleton className="mx-auto h-6 w-16" /></TableCell>
                   <TableCell><Skeleton className="ml-auto h-8 w-20 rounded-lg" /></TableCell>
                 </TableRow>
               ))
             ) : recent.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={4}
+                  colSpan={5}
                   className="text-center py-10 text-md-on-surface-variant font-medium"
                 >
                   {selectedEvent
@@ -233,8 +251,7 @@ export default function AdminDashboard() {
               recent.map((school) => (
                 <TableRow
                   key={school.id}
-                  className="group hover:bg-md-surface-container border-md-outline/5 cursor-pointer"
-                  onClick={() => router.push(`/admin/schools/${school.id}`)}
+                  className="hover:bg-md-surface-container border-md-outline/5"
                 >
                   <TableCell className="font-medium text-brand-ink py-5">
                     <Link
@@ -252,32 +269,24 @@ export default function AdminDashboard() {
                   <TableCell className="text-md-on-surface-variant font-medium py-5">
                     {new Date(school.created_at).toLocaleDateString()}
                   </TableCell>
+                  <TableCell className="py-5 text-center">
+                    {school.verified_at ? (
+                      <span className="inline-flex items-center gap-1 text-sm text-brand-primary">
+                        <ShieldCheck size={15} /> Verified
+                      </span>
+                    ) : (
+                      <Button variant="outline" size="sm" onClick={() => void verifySchool(school)} disabled={verifyingId !== null}>
+                        {verifyingId === school.id ? "Saving…" : "Verify"}
+                      </Button>
+                    )}
+                  </TableCell>
                   <TableCell className="text-right py-5">
-                    <div className="flex items-center justify-end gap-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        asChild
-                        className="bg-md-secondary-container/50 hover:bg-md-secondary-container"
-                      >
-                        <Link
-                          href={`/admin/schools/${school.id}`}
-                          className="gap-2"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          View <ChevronRight size={16} />
-                        </Link>
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={(e) => handleDeleteSchool(e, school)}
-                        className="text-md-error hover:bg-md-error/10 hover:text-md-error"
-                      >
-                        <Trash2 size={16} />
-                        <span className="sr-only">Delete {school.name}</span>
-                      </Button>
-                    </div>
+                    <SchoolActions
+                      school={school}
+                      onDelete={() => void handleDeleteSchool(school)}
+                      onUnverify={school.verified_at ? () => void verifySchool(school) : undefined}
+                      verificationBusy={verifyingId !== null}
+                    />
                   </TableCell>
                 </TableRow>
               ))

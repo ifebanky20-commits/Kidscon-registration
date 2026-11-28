@@ -52,7 +52,11 @@ export default function AdminLoginPage() {
         setError("This account does not have access to the admin workspace.");
         return;
       }
-      router.replace("/admin");
+      const next = new URLSearchParams(window.location.search).get("next");
+      const destination = next && /^\/(?:admin(?:\/[a-z0-9-]+)*|print\/[a-z0-9-]+)$/i.test(next)
+        ? next
+        : "/admin";
+      router.replace(destination);
     } catch {
       setError("Unable to connect. Check your connection and try again.");
     } finally {

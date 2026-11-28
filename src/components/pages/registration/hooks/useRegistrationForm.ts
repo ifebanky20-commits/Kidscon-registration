@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { loadRegistrationDraft } from "@/components/pages/registration/registrationDraft";
 import { registrationSchema, type RegistrationForm } from "@/components/pages/registration/schema";
 
-export function useRegistrationForm(eventId: string | null) {
+export function useRegistrationForm(eventId: string | null, maxStudents: number) {
   const [savedData] = useState(() => loadRegistrationDraft(eventId));
   const [step, setStep] = useState(savedData.step);
   const form = useForm<RegistrationForm>({
@@ -28,7 +28,7 @@ export function useRegistrationForm(eventId: string | null) {
       const isStepValid = await trigger("schoolInfo");
       if (isStepValid) setStep(2);
     } else if (step === 2) {
-      if (formData.students.length > 0) setStep(3);
+      if (formData.students.length > 0 && formData.students.length <= maxStudents) setStep(3);
     } else if (step === 3) {
       setStep(4);
     }
@@ -37,7 +37,7 @@ export function useRegistrationForm(eventId: string | null) {
   const handlePrev = () => setStep((s) => s - 1);
 
   const isNextDisabled = () => {
-    if (step === 2) return formData.students.length === 0;
+    if (step === 2) return formData.students.length === 0 || formData.students.length > maxStudents;
     return false;
   };
 

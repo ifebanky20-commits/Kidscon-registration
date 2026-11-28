@@ -23,6 +23,7 @@ import { useRegistrationDraft } from "@/components/pages/registration/hooks/useR
 import { useRegistrationEvent } from "@/components/pages/registration/hooks/useRegistrationEvent";
 import { useRegistrationForm } from "@/components/pages/registration/hooks/useRegistrationForm";
 import { useRegistrationSubmission } from "@/components/pages/registration/hooks/useRegistrationSubmission";
+import { MAX_STUDENTS } from "@/components/pages/registration/schema";
 import { Button } from "@/components/ui/Button";
 
 export default function RegistrationPage() {
@@ -32,10 +33,11 @@ export default function RegistrationPage() {
 }
 
 function RegistrationForm({ eventId }: { eventId: string | null }) {
-  const { form, formData, step, requestId, handlePrev, handleNext, isNextDisabled } =
-    useRegistrationForm(eventId);
   const { selectedEvent, eventLoading, eventError } =
     useRegistrationEvent(eventId);
+  const maxStudents = Math.min(MAX_STUDENTS, selectedEvent?.max_students ?? MAX_STUDENTS);
+  const { form, formData, step, requestId, handlePrev, handleNext, isNextDisabled } =
+    useRegistrationForm(eventId, maxStudents);
   const { onSubmit, submitLoading } = useRegistrationSubmission(eventId, requestId);
   useRegistrationDraft(selectedEvent?.id ?? null, step, requestId, formData);
 
@@ -178,9 +180,14 @@ function RegistrationForm({ eventId }: { eventId: string | null }) {
             </div>
             <div className="min-h-80">
               {step === 1 && <SchoolInfoStep />}
-              {step === 2 && <StudentsStep />}
+              {step === 2 && <StudentsStep maxStudents={maxStudents} />}
               {step === 3 && <TeachersStep />}
               {step === 4 && <RegistrationReviewStep />}
+              {step > 2 && formData.students.length > maxStudents && (
+                <p role="alert" className="mt-4 text-sm text-md-error">
+                  Go back to the student list and reduce it to {maxStudents} students.
+                </p>
+              )}
             </div>
             <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-brand-line pt-6">
               <Button
@@ -202,7 +209,7 @@ function RegistrationForm({ eventId }: { eventId: string | null }) {
               ) : (
                 <Button
                   onClick={form.handleSubmit(onSubmit)}
-                  disabled={submitLoading}
+                  disabled={submitLoading || formData.students.length > maxStudents}
                   className="min-h-12 rounded-xl px-7"
                 >
                   {submitLoading

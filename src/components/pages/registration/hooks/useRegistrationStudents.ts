@@ -3,12 +3,9 @@ import type { Control } from "react-hook-form";
 
 import { useState } from "react";
 
-import {
-  MAX_STUDENTS,
-  type RegistrationForm,
-} from "@/components/pages/registration/schema";
+import type { RegistrationForm } from "@/components/pages/registration/schema";
 
-export function useRegistrationStudents(control: Control<RegistrationForm>) {
+export function useRegistrationStudents(control: Control<RegistrationForm>, maxStudents: number) {
   const {
     fields: studentFields,
     append: appendStudent,
@@ -22,11 +19,11 @@ export function useRegistrationStudents(control: Control<RegistrationForm>) {
   const [newStudent, setNewStudent] = useState<
     Omit<RegistrationForm["students"][number], "id">
   >({ name: "", gender: "Male", class: "" });
-  const isAtStudentLimit = studentFields.length >= MAX_STUDENTS;
+  const isAtStudentLimit = studentFields.length >= maxStudents;
 
   const handleAddStudent = () => {
     if (newStudent.name && newStudent.class) {
-      if (studentFields.length >= MAX_STUDENTS) return;
+      if (studentFields.length >= maxStudents) return;
       appendStudent({ ...newStudent, id: Date.now() });
       setNewStudent({ name: "", gender: "Male", class: "" });
       setIsStudentModalOpen(false);

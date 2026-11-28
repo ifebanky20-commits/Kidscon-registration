@@ -5,6 +5,7 @@ import {
   Download,
   MapPin,
   Phone,
+  ShieldCheck,
   Printer,
   User,
 } from "lucide-react";
@@ -13,6 +14,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/Button";
 import {
@@ -30,27 +33,59 @@ import {
   TableRow,
 } from "@/components/ui/Table";
 import { supabase } from "@/lib/supabase";
+import { dashboardQueryKey } from "@/components/pages/admin/dashboard/dashboardQuery";
+import { registeredSchoolsKey, setSchoolVerification } from "@/components/pages/admin/schools/registeredSchools";
 import type { SchoolDetails } from "@/types/database";
 
 export default function SchoolDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [school, setSchool] = useState<SchoolDetails | null>(null);
   const [loading, setLoading] = useState(true);
+  const [verifying, setVerifying] = useState(false);
+  const [eventName, setEventName] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+
+  const verifySchool = async () => {
+    if (!school || verifying) return;
+    setVerifying(true);
+    try {
+      const verifiedAt = await setSchoolVerification(school.id, true);
+      setSchool({ ...school, verified_at: verifiedAt });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: registeredSchoolsKey }),
+        queryClient.invalidateQueries({ queryKey: dashboardQueryKey }),
+        queryClient.invalidateQueries({ queryKey: ["registrationConfirmation", school.id] }),
+      ]);
+      toast.success("School verified.");
+    } catch {
+      toast.error("Couldn’t verify this school. Please try again.");
+    } finally {
+      setVerifying(false);
+    }
+  };
 
   useEffect(() => {
+    const controller = new AbortController();
     async function fetchSchool() {
+      setLoading(true);
+      setSchool(null);
       try {
-        if (!id) throw new Error("Missing school ID");
+        const { data: schoolId } = await supabase.rpc("resolve_school_ticket", {
+          p_ticket_id: id,
+        }).abortSignal(controller.signal).throwOnError();
+        if (!schoolId) return;
         const { data, error } = await supabase
           .from("schools")
           .select(
             `
             *,
             students (*),
-            teachers (*)
+            teachers (*),
+            events (name)
           `,
           )
-          .eq("id", id)
+          .eq("id", schoolId)
+          .abortSignal(controller.signal)
           .single();
 
         if (error) throw error;
@@ -64,15 +99,19 @@ export default function SchoolDetailPage() {
           );
         }
 
-        setSchool(data);
+        if (!controller.signal.aborted) {
+          setSchool(data);
+          setEventName(data.events?.name ?? null);
+        }
       } catch (err) {
-        console.error("Error fetching school details:", err);
+        if (!controller.signal.aborted) console.error("Error fetching school details:", err);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
 
-    fetchSchool();
+    void fetchSchool();
+    return () => controller.abort();
   }, [id]);
 
   if (loading) {
@@ -123,15 +162,23 @@ export default function SchoolDetailPage() {
           <div>
             <h1 className="text-3xl font-medium text-brand-ink tracking-[-0.045em] sm:text-4xl flex items-center gap-3">
               {school.name}
-              <span className="inline-flex w-3 h-3 rounded-full bg-success-500"></span>
             </h1>
             <p className="mt-3 text-sm leading-7 text-brand-muted">
-              {school.category} Category
+              {eventName && `${eventName} · `}{school.category} Category
             </p>
           </div>
         </div>
 
-        <div className="flex gap-3 w-full lg:w-auto">
+        <div className="flex flex-wrap gap-3 w-full lg:w-auto">
+          <Button
+            variant="outline"
+            className="gap-2"
+            onClick={() => void verifySchool()}
+            disabled={verifying || Boolean(school.verified_at)}
+          >
+            <ShieldCheck size={18} />
+            {verifying ? "Verifying…" : school.verified_at ? "Verified at check-in" : "Verify school"}
+          </Button>
           <Button
             variant="outline"
             className="rounded-xl flex-1 lg:flex-none gap-2 bg-brand-surface border-brand-line"
@@ -139,7 +186,7 @@ export default function SchoolDetailPage() {
             <Download size={18} /> Download PDF
           </Button>
           <Link
-            href={`/print/${id}`}
+            href={`/print/${school.id}`}
             target="_blank"
             className="flex-1 lg:flex-none"
           >
@@ -152,7 +199,7 @@ export default function SchoolDetailPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left Column - Contact Info */}
-        <div className="space-y-8">
+        <div className="space-y-8 lg:sticky lg:top-0 lg:self-start">
           <Card className="rounded-2xl shadow-none bg-brand-surface border border-brand-line">
             <CardHeader className="pt-8 px-8 pb-4 border-b-0">
               <CardTitle className="font-medium tracking-tight text-xl">
@@ -223,7 +270,7 @@ export default function SchoolDetailPage() {
         <div className="lg:col-span-2">
           <div className="flex justify-between items-end mb-6">
             <h2 className="text-2xl font-medium text-brand-ink tracking-tight">
-              Registered Roster
+              Students ({school.students.length})
             </h2>
           </div>
 
@@ -280,6 +327,16 @@ export default function SchoolDetailPage() {
               )}
             </TableBody>
           </Table>
+          <section className="mt-8 space-y-4">
+            <h2 className="text-2xl font-medium text-brand-ink">Teachers ({school.teachers.length})</h2>
+            {school.teachers.length > 0 ? (
+              <ul className="divide-y divide-brand-line rounded-2xl border border-brand-line bg-brand-surface">
+                {school.teachers.map((teacher) => (
+                  <li key={teacher.id} className="px-5 py-3">{teacher.name}</li>
+                ))}
+              </ul>
+            ) : <p className="text-brand-muted">No teachers registered for this school.</p>}
+          </section>
         </div>
       </div>
     </div>
