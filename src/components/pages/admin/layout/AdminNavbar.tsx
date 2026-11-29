@@ -21,7 +21,10 @@ const titles: Record<string, string> = {
 export function AdminNavbar({ onOpenMenu, menuOpen }: AdminNavbarProps) {
   const pathname = usePathname();
   const [, , section, record] = pathname.split("/");
-  const title = section === "schools" && record ? "School details" : titles[section] || "Dashboard";
+  const title =
+    section === "schools" && record
+      ? "School details"
+      : titles[section] || "Dashboard";
 
   return (
     <header className="sticky top-0 z-10 flex min-h-20 items-center justify-between gap-4 border-b border-brand-line bg-brand-canvas/95 px-4 text-brand-ink backdrop-blur-md sm:px-8 lg:px-10">

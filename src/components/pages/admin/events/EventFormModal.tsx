@@ -81,7 +81,7 @@ export function EventFormModal({
 
         <div className="flex flex-col gap-2">
           <label htmlFor="event-student-capacity" className="text-xs font-medium uppercase tracking-widest text-brand-muted">
-            Student capacity
+            Maximum students per school
           </label>
           <input
             id="event-student-capacity"
@@ -97,7 +97,7 @@ export function EventFormModal({
             className="h-12 rounded-xl border border-brand-line bg-brand-wash px-4 text-sm font-medium text-brand-ink focus:outline-none focus:ring-2 focus:ring-md-primary/40"
           />
           <p id="event-capacity-help" className="text-sm text-brand-muted">
-            {mode === "create" ? "Maximum students across all schools. Leave blank to use 20." : "Maximum students across all schools."}
+            {mode === "create" ? "Leave blank to allow up to 20 students per school." : "Each school can register up to this many students."}
           </p>
         </div>
 

@@ -4,7 +4,6 @@ import type { Control } from "react-hook-form";
 import { useState } from "react";
 
 import {
-  MAX_STUDENTS,
   type RegistrationForm,
 } from "@/components/pages/registration/schema";
 

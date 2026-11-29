@@ -26,7 +26,10 @@ import Pagination from "@/components/ui/Pagination";
 import { supabase } from "@/lib/supabase";
 import type { SchoolSummary } from "@/types/database";
 import { deleteRegisteredSchool } from "@/components/pages/admin/schools/deleteRegisteredSchool";
-import { dashboardQueryKey, useDashboard } from "@/components/pages/admin/dashboard/dashboardQuery";
+import {
+  dashboardQueryKey,
+  useDashboard,
+} from "@/components/pages/admin/dashboard/dashboardQuery";
 import {
   getRegisteredSchoolsForExport,
   getRegisteredSchoolsPage,
@@ -37,7 +40,11 @@ import {
 import { getErrorMessage } from "@/utils/error";
 import { Card, CardContent } from "@/components/ui/Card";
 
-export default function AdminSchoolsPage({ verifiedOnly = false }: { verifiedOnly?: boolean }) {
+export default function AdminSchoolsPage({
+  verifiedOnly = false,
+}: {
+  verifiedOnly?: boolean;
+}) {
   const queryClient = useQueryClient();
 
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
@@ -76,16 +83,24 @@ export default function AdminSchoolsPage({ verifiedOnly = false }: { verifiedOnl
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: registeredSchoolsKey }),
         queryClient.invalidateQueries({ queryKey: dashboardQueryKey }),
-        queryClient.invalidateQueries({ queryKey: ["registrationConfirmation", school.id] }),
+        queryClient.invalidateQueries({
+          queryKey: ["registrationConfirmation", school.id],
+        }),
       ]);
     } catch (err) {
-      toast.error(getErrorMessage(err) || "Couldn’t update school verification.");
+      toast.error(
+        getErrorMessage(err) || "Couldn’t update school verification.",
+      );
     } finally {
       setVerifyingId(null);
     }
   };
 
-  const filters = { eventId: selectedEventId, category: selectedCategory, verifiedOnly };
+  const filters = {
+    eventId: selectedEventId,
+    category: selectedCategory,
+    verifiedOnly,
+  };
   const {
     data: schoolsData,
     isLoading: loading,
@@ -93,9 +108,20 @@ export default function AdminSchoolsPage({ verifiedOnly = false }: { verifiedOnl
     error,
     refetch,
   } = useQuery({
-    queryKey: [...registeredSchoolsKey, page, debouncedSearch, selectedEventId, selectedCategory, verifiedOnly],
+    queryKey: [
+      ...registeredSchoolsKey,
+      page,
+      debouncedSearch,
+      selectedEventId,
+      selectedCategory,
+      verifiedOnly,
+    ],
     queryFn: ({ signal }) =>
-      getRegisteredSchoolsPage({ ...filters, search: debouncedSearch }, page, signal),
+      getRegisteredSchoolsPage(
+        { ...filters, search: debouncedSearch },
+        page,
+        signal,
+      ),
     refetchInterval: 30_000,
     refetchOnWindowFocus: true,
   });
@@ -104,10 +130,10 @@ export default function AdminSchoolsPage({ verifiedOnly = false }: { verifiedOnl
   const totalCount = schoolsData?.totalCount || 0;
   const pageCount = Math.max(1, Math.ceil(totalCount / schoolsPageSize));
 
-  const pageUnavailable = page > 0 && (
-    (error && "code" in error && error.code === "PGRST103") ||
-    (schoolsData && page >= pageCount)
-  );
+  const pageUnavailable =
+    page > 0 &&
+    ((error && "code" in error && error.code === "PGRST103") ||
+      (schoolsData && page >= pageCount));
 
   // Real-time subscriptions
   useEffect(() => {
@@ -116,20 +142,17 @@ export default function AdminSchoolsPage({ verifiedOnly = false }: { verifiedOnl
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "schools" },
-        () =>
-          queryClient.invalidateQueries({ queryKey: registeredSchoolsKey }),
+        () => queryClient.invalidateQueries({ queryKey: registeredSchoolsKey }),
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "students" },
-        () =>
-          queryClient.invalidateQueries({ queryKey: registeredSchoolsKey }),
+        () => queryClient.invalidateQueries({ queryKey: registeredSchoolsKey }),
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "teachers" },
-        () =>
-          queryClient.invalidateQueries({ queryKey: registeredSchoolsKey }),
+        () => queryClient.invalidateQueries({ queryKey: registeredSchoolsKey }),
       )
       .subscribe();
 
@@ -222,7 +245,9 @@ export default function AdminSchoolsPage({ verifiedOnly = false }: { verifiedOnl
             {verifiedOnly ? "Verified schools" : "Registered schools"}
           </h1>
           <p className="mt-3 text-sm leading-7 text-brand-muted">
-            {verifiedOnly ? "Schools verified at event check-in." : "Browse, verify and manage the schools taking part in KIDSCON."}
+            {verifiedOnly
+              ? "Schools verified at event check-in."
+              : "Browse, verify and manage the schools taking part in KIDSCON."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -255,7 +280,6 @@ export default function AdminSchoolsPage({ verifiedOnly = false }: { verifiedOnl
               </div>
             </div>
           )}
-
         </div>
       </div>
 
@@ -437,7 +461,11 @@ export default function AdminSchoolsPage({ verifiedOnly = false }: { verifiedOnl
       ) : isError && !schoolsData ? (
         <div role="alert" className="rounded-xl border border-brand-line p-5">
           <p>Couldn’t load registered schools.</p>
-          <Button variant="outline" className="mt-3" onClick={() => void refetch()}>
+          <Button
+            variant="outline"
+            className="mt-3"
+            onClick={() => void refetch()}
+          >
             Try again
           </Button>
         </div>
@@ -458,7 +486,6 @@ export default function AdminSchoolsPage({ verifiedOnly = false }: { verifiedOnl
       {!pageUnavailable && !loading && pageCount > 1 && (
         <Pagination page={page} pageCount={pageCount} onPageChange={setPage} />
       )}
-
     </div>
   );
 }

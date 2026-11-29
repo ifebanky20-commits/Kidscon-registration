@@ -34,8 +34,8 @@ export function useRegistrationSubmission(eventId: string | null, requestId: str
       if (code === "KC001") {
         const remaining = err && typeof err === "object" && "details" in err ? Number(err.details) : 0;
         toast.error(remaining > 0
-          ? `Only ${remaining} student ${remaining === 1 ? "place is" : "places are"} left for this event. Reduce your student list and try again.`
-          : "This event is full.");
+          ? `Only ${remaining} student ${remaining === 1 ? "place is" : "places are"} left for your school at this event. Reduce your student list and try again.`
+          : "Your school has reached its student limit for this event.");
         return;
       }
       toast.error(code === "23505"

@@ -23,7 +23,7 @@ import { useRegistrationDraft } from "@/components/pages/registration/hooks/useR
 import { useRegistrationEvent } from "@/components/pages/registration/hooks/useRegistrationEvent";
 import { useRegistrationForm } from "@/components/pages/registration/hooks/useRegistrationForm";
 import { useRegistrationSubmission } from "@/components/pages/registration/hooks/useRegistrationSubmission";
-import { MAX_STUDENTS } from "@/components/pages/registration/schema";
+import { DEFAULT_MAX_STUDENTS } from "@/components/pages/registration/schema";
 import { Button } from "@/components/ui/Button";
 
 export default function RegistrationPage() {
@@ -35,7 +35,7 @@ export default function RegistrationPage() {
 function RegistrationForm({ eventId }: { eventId: string | null }) {
   const { selectedEvent, eventLoading, eventError } =
     useRegistrationEvent(eventId);
-  const maxStudents = Math.min(MAX_STUDENTS, selectedEvent?.max_students ?? MAX_STUDENTS);
+  const maxStudents = selectedEvent?.max_students ?? DEFAULT_MAX_STUDENTS;
   const { form, formData, step, requestId, handlePrev, handleNext, isNextDisabled } =
     useRegistrationForm(eventId, maxStudents);
   const { onSubmit, submitLoading } = useRegistrationSubmission(eventId, requestId);

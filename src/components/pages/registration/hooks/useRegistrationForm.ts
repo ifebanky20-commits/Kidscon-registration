@@ -4,13 +4,13 @@ import { useForm, useWatch } from "react-hook-form";
 import { useMemo, useState } from "react";
 
 import { loadRegistrationDraft } from "@/components/pages/registration/registrationDraft";
-import { registrationSchema, type RegistrationForm } from "@/components/pages/registration/schema";
+import { createRegistrationSchema, type RegistrationForm } from "@/components/pages/registration/schema";
 
 export function useRegistrationForm(eventId: string | null, maxStudents: number) {
   const [savedData] = useState(() => loadRegistrationDraft(eventId));
   const [step, setStep] = useState(savedData.step);
   const form = useForm<RegistrationForm>({
-    resolver: zodResolver(registrationSchema),
+    resolver: zodResolver(createRegistrationSchema(maxStudents)),
     defaultValues: { schoolInfo: savedData.schoolInfo, students: savedData.students, teachers: savedData.teachers },
     mode: "onTouched",
   });

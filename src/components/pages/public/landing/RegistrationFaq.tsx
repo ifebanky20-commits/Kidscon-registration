@@ -1,10 +1,8 @@
 import { Plus } from "lucide-react";
 
-import { MAX_STUDENTS } from "@/components/pages/registration/schema";
-
 const questions = [
   { question: "How do I register my school?", answer: "Choose an event from the upcoming events, then enter your school details, students, and accompanying teachers. Review your information and submit your registration." },
-  { question: "How many students can I register?", answer: `Each school registration can include up to ${MAX_STUDENTS} students. You can also add the teachers accompanying them.` },
+  { question: "How many students can I register?", answer: "Each event sets a student limit per school. You can find it on the event page and add the teachers accompanying your students." },
   { question: "Can I upload my student list?", answer: "Yes. The registration form accepts Excel or CSV files with student names, genders, and classes. You can review the imported list before submitting." },
   { question: "What happens after I register?", answer: "You'll receive a confirmation on screen and can download your school's PDF entry ticket. Keep it ready for arrival at the event." },
 ];
