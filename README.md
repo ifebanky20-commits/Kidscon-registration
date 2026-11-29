@@ -1,14 +1,31 @@
-# Kidscon Registration
+# KIDSCON School Registration
 
-Next.js App Router and TypeScript application for school registration and event administration, backed by Supabase.
+KIDSCON Multicreation International runs events for primary and secondary schools. This portal helps school representatives find upcoming events, register their students and accompanying teachers, and get a ticket to present on arrival. KIDSCON staff use the same portal to manage registrations and verify schools at check-in.
+
+## How schools take part
+
+1. Browse upcoming KIDSCON events and open the event you want to attend.
+2. Enter your school and contact details, add students individually or upload a spreadsheet, and list the accompanying teachers.
+3. Review the registration and download the PDF ticket. Its QR code opens a public confirmation page showing the students and teachers on that ticket.
+4. Present the ticket at the event. A KIDSCON admin can open the full school roster and verify the school at check-in.
+
+Additional registrations under the same school name for the same event add attendees to the existing school record. Each ticket shows the attendees submitted with that registration.
+
+## How KIDSCON staff run events
+
+- Create events, open or close registration, and set the maximum number of students each school can register. New events default to 20 students per school.
+- Select an event to see its registration totals, registered schools, and paginated list of verified schools.
+- Review student and teacher rosters, verify school check-in from the dashboard or roster, and print attendance sheets or export records.
 
 ## Getting started
 
+The portal uses Next.js, TypeScript, and Supabase.
+
 1. With Node.js 20.9 or later, run `npm ci`.
-2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for the existing production project, using `.env.example` as a template. An existing `NEXT_PUBLIC_SUPABASE_ANON_KEY` also works.
+2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for your Supabase project, using `.env.example` as a template. An existing `NEXT_PUBLIC_SUPABASE_ANON_KEY` also works.
 3. Run `npm run dev` and open `http://localhost:3000`.
 
-Both development and production connect to the production Supabase project. Development actions can change live data. Supply the same environment variables before building for deployment.
+The environment variables determine which Supabase project the app uses. For a development or preview deployment, use a test project with the migrations applied so test registrations stay out of production. Supply the appropriate environment variables before building for each deployment.
 
 ## Database migration for registration and admin access
 
@@ -24,9 +41,9 @@ After the registration-integrity migration, apply `supabase/migrations/202611280
 
 The database limits admin privileges to eight hours from sign-in and rejects revoked sessions. Supabase still handles access-token expiry and refresh-token rotation. In the hosted project's Auth settings, use a one-hour JWT expiration and enable refresh-token rotation. Set the session time-box to eight hours where the plan supports it so Supabase stops refreshing expired sessions as well. See the [Supabase session settings](https://supabase.com/docs/guides/auth/sessions).
 
-## Event student capacity
+## Student limit per school
 
-Apply `supabase/migrations/20261129000000_event_student_capacity.sql` before deploying the event capacity field. New events default to 20 students across all schools. Existing events keep all enrollments, and events above 20 start with capacity equal to their current enrollment. Event admins can raise the capacity in the edit form.
+After the event school check-in migration, apply `supabase/migrations/20261130000000_school_student_limit.sql` before deploying the updated registration form. The event’s configured limit applies to each school’s combined roster, including repeat registrations. Existing rosters and configured limits are preserved. When lowering the limit, choose a value at least as large as the largest school roster for the event.
 
 ## Search and social previews
 

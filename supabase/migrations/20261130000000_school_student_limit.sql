@@ -1,40 +1,26 @@
 begin;
 
 alter table public.events
-  add column max_students integer not null default 20 check (max_students > 0);
+  add column if not exists max_students integer not null default 20 check (max_students > 0);
 
--- Preserve every existing enrollment, including events already above the default.
-update public.events as event
-set max_students = enrollment.student_count
-from (
-  select school.event_id, count(*) as student_count
-  from public.students as student
-  join public.schools as school on school.id = student.school_id
-  group by school.event_id
-  having count(*) > 20
-) as enrollment
-where event.id = enrollment.event_id;
+drop trigger if exists check_event_capacity_edit on public.events;
+drop function if exists kidscon_private.event_student_count(uuid);
 
-create function kidscon_private.event_student_count(p_event_id uuid)
-returns bigint
-language sql stable
-set search_path = ''
-as $$
-  select count(*)
-  from public.students as student
-  join public.schools as school on school.id = student.school_id
-  where school.event_id = p_event_id
-$$;
-
-create function kidscon_private.check_event_capacity_edit()
+create or replace function kidscon_private.check_event_capacity_edit()
 returns trigger
 language plpgsql security definer
 set search_path = ''
 as $$
 begin
-  if new.max_students < old.max_students
-    and new.max_students < kidscon_private.event_student_count(old.id) then
-    raise exception 'Capacity is below current enrollment' using errcode = 'KC002';
+  if new.max_students < old.max_students and exists (
+    select 1
+    from public.schools as school
+    join public.students as student on student.school_id = school.id
+    where school.event_id = old.id
+    group by school.id
+    having count(*) > new.max_students
+  ) then
+    raise exception 'Limit is below an existing school roster size' using errcode = 'KC002';
   end if;
   return new;
 end;
@@ -60,7 +46,7 @@ declare
   previous_hash bytea;
   resolved_school_id uuid;
   school_name text;
-  student_capacity integer;
+  school_student_limit integer;
   remaining_places bigint;
 begin
   if p_request_id is null or p_event_id is null
@@ -70,7 +56,7 @@ begin
     raise exception 'Invalid registration payload' using errcode = '22023';
   end if;
 
-  if jsonb_array_length(p_students) not between 1 and 20
+  if jsonb_array_length(p_students) = 0
       or octet_length(jsonb_build_array(p_school, p_students, p_teachers)::text) > 100000
       or length(btrim(coalesce(p_school ->> 'name', ''))) < 2
       or coalesce(p_school ->> 'category', '') not in ('Primary', 'Secondary', 'Both')
@@ -106,18 +92,12 @@ begin
     return resolved_school_id;
   end if;
 
-  select max_students into student_capacity from public.events
+  select max_students into school_student_limit from public.events
   where id = p_event_id and is_open and date >= (now() at time zone 'Africa/Lagos')::date
   -- Serialize sign-ups and capacity edits for this event.
   for no key update;
   if not found then
     raise exception 'Registration is closed for this event' using errcode = '22023';
-  end if;
-
-  remaining_places := student_capacity - kidscon_private.event_student_count(p_event_id);
-  if jsonb_array_length(p_students) > remaining_places then
-    raise exception 'Event student capacity exceeded'
-      using errcode = 'KC001', detail = greatest(0, remaining_places)::text;
   end if;
 
   school_name := btrim(regexp_replace(p_school ->> 'name', '\s+', ' ', 'g'));
@@ -131,6 +111,15 @@ begin
     else 'Both'
   end
   returning id into resolved_school_id;
+
+  select school_student_limit - count(*) into remaining_places
+  from public.students
+  where school_id = resolved_school_id;
+
+  if jsonb_array_length(p_students) > remaining_places then
+    raise exception 'School student limit exceeded'
+      using errcode = 'KC001', detail = greatest(0, remaining_places)::text;
+  end if;
 
   update kidscon_private.registration_requests as registration
   set school_id = resolved_school_id where registration.id = p_request_id;

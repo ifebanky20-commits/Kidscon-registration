@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { EventFormModal, type EventFormValues } from '@/components/pages/admin/events/EventFormModal';
 import { EventsSection } from '@/components/pages/admin/events/EventsSection';
+import { fetchAllPages } from '@/lib/fetchAllPages';
 import { supabase } from '@/lib/supabase';
 import type { EventWithCounts, ToastMessage } from "@/types/database";
 
@@ -13,6 +14,7 @@ export default function AdminEventsPage() {
   // ── Events state ────────────────────────────────────────────────────────────
   const [events, setEvents] = useState<EventWithCounts[]>([]);
   const [eventsLoading, setEventsLoading] = useState(true);
+  const [eventsError, setEventsError] = useState(false);
   const [eventsToast, setEventsToast] = useState<ToastMessage | null>(null);
 
   const [formError, setFormError] = useState<string | undefined>();
@@ -34,12 +36,22 @@ export default function AdminEventsPage() {
   // ── Fetch events ─────────────────────────────────────────────────────────────
   const fetchEvents = useCallback(async () => {
     setEventsLoading(true);
-    const { data, error } = await supabase
-      .from('events')
-      .select('id, name, location, date, is_open, max_students, created_at, schools(count)')
-      .order('date', { ascending: false });
-    if (!error) setEvents(data || []);
-    setEventsLoading(false);
+    setEventsError(false);
+    try {
+      const data = await fetchAllPages((from, to) =>
+        supabase
+          .from('events')
+          .select('id, name, location, date, is_open, max_students, created_at, schools(count)', { count: 'exact' })
+          .order('date', { ascending: false })
+          .order('id')
+          .range(from, to),
+      );
+      setEvents(data);
+    } catch {
+      setEventsError(true);
+    } finally {
+      setEventsLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -106,7 +118,7 @@ export default function AdminEventsPage() {
         max_students: Number(editForm.maxStudents),
       }).eq('id', editTarget.id);
       if (error?.code === 'KC002') {
-        setFormError('Capacity must be at least the number of students already registered.');
+        setFormError('The limit must be at least the size of the largest registered school roster.');
         return;
       }
       if (error) throw error;
@@ -143,6 +155,8 @@ export default function AdminEventsPage() {
         eventsToast={eventsToast}
         setCreateOpen={(open) => { setFormError(undefined); setCreateOpen(open); }}
         eventsLoading={eventsLoading}
+        eventsError={eventsError}
+        retryEvents={fetchEvents}
         events={events}
         busyId={busyId}
         handleToggle={handleToggle}

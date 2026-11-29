@@ -1,5 +1,8 @@
-import { School, ShieldCheck } from "lucide-react";
+"use client";
+
+import { School, ShieldCheck, ShieldX } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { SchoolActions } from "@/components/pages/admin/schools/SchoolActions";
 import { Button } from "@/components/ui/Button";
@@ -33,6 +36,8 @@ export function RegisteredSchoolsTable({
   handleVerifySchool,
   handleDeleteSchool,
 }: RegisteredSchoolsTableProps) {
+  const router = useRouter();
+
   return (
     <Table className="min-w-max whitespace-nowrap bg-brand-surface">
       <TableHeader className="bg-brand-wash">
@@ -46,9 +51,11 @@ export function RegisteredSchoolsTable({
           <TableHead className="py-5 font-semibold text-center">
             Teachers
           </TableHead>
-          <TableHead className="py-5 font-semibold">{verifiedOnly ? "Date Verified" : "Date Registered"}</TableHead>
+          <TableHead className="py-5 font-semibold">
+            {verifiedOnly ? "Date Verified" : "Date Registered"}
+          </TableHead>
           <TableHead className="py-5 font-semibold text-center">
-            Verified
+            Verification Status
           </TableHead>
           <TableHead className="py-5 text-right font-semibold ">
             Actions
@@ -93,29 +100,43 @@ export function RegisteredSchoolsTable({
             >
               {searchTerm
                 ? `No schools found matching "${searchTerm}".`
-                : verifiedOnly ? "No schools have been verified for this selection." : "No schools have registered yet."}
+                : verifiedOnly
+                  ? "No schools have been verified for this selection."
+                  : "No schools have registered yet."}
             </TableCell>
           </TableRow>
         ) : (
           schools.map((school) => {
             const isVerified = Boolean(school.verified_at);
-            const isVerifying = verifyingId === school.id;
+            const detailHref = `/admin/schools/${school.id}`;
             return (
               <TableRow
                 key={school.id}
-                className="group border-brand-line/70 transition-colors hover:bg-brand-soft"
+                className="group cursor-pointer border-brand-line/70 transition-colors hover:bg-brand-soft"
+                onClick={(event) => {
+                  if (
+                    event.target instanceof Element &&
+                    !event.target.closest("a, button, [popover]")
+                  ) {
+                    router.push(detailHref);
+                  }
+                }}
               >
                 <TableCell className="py-5 font-medium text-brand-ink">
                   <div className="flex items-center gap-2">
-                    <School
-                      size={16}
-                      className="shrink-0 text-brand-primary"
-                    />
+                    <School size={16} className="shrink-0 text-brand-primary" />
                     <div>
-                      <Link className="hover:underline" href={`/admin/schools/${school.id}`}>
+                      <Link
+                        className="hover:underline"
+                        href={detailHref}
+                      >
                         {school.name}
                       </Link>
-                      {school.events && <p className="text-xs text-brand-muted">{school.events.name}</p>}
+                      {school.events && (
+                        <p className="text-xs text-brand-muted">
+                          {school.events.name}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </TableCell>
@@ -141,7 +162,11 @@ export function RegisteredSchoolsTable({
                   </span>
                 </TableCell>
                 <TableCell className="py-5 font-medium text-brand-muted">
-                  {new Date(verifiedOnly && school.verified_at ? school.verified_at : school.created_at).toLocaleDateString()}
+                  {new Date(
+                    verifiedOnly && school.verified_at
+                      ? school.verified_at
+                      : school.created_at,
+                  ).toLocaleDateString()}
                 </TableCell>
                 <TableCell className="text-center py-5">
                   {isVerified ? (
@@ -149,22 +174,22 @@ export function RegisteredSchoolsTable({
                       <ShieldCheck size={15} /> Verified
                     </span>
                   ) : (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void handleVerifySchool(school)}
-                      disabled={verifyingId !== null}
-                    >
-                      {isVerifying ? "Saving…" : "Verify"}
-                    </Button>
+                    <span className="inline-flex items-center gap-1 text-sm text-red-500">
+                      <ShieldX size={15} /> Unverified
+                    </span>
                   )}
                 </TableCell>
-                <TableCell className="sticky right-0 bg-brand-surface py-3 text-right transition-colors duration-200 group-hover:bg-brand-soft">
+                <TableCell className=" bg-brand-surface py-3 text-right transition-colors duration-200 group-hover:bg-brand-soft">
                   <SchoolActions
                     school={school}
                     onDelete={() => void handleDeleteSchool(school)}
-                    onUnverify={isVerified ? () => void handleVerifySchool(school) : undefined}
+                    onUnverify={
+                      isVerified
+                        ? () => void handleVerifySchool(school)
+                        : undefined
+                    }
                     verificationBusy={verifyingId !== null}
+                    onVerify={() => void handleVerifySchool(school)}
                   />
                 </TableCell>
               </TableRow>

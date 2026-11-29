@@ -1,8 +1,8 @@
 import * as z from "zod";
 
-export const MAX_STUDENTS = 20;
+export const DEFAULT_MAX_STUDENTS = 20;
 
-export const registrationSchema = z.object({
+export const createRegistrationSchema = (maxStudents: number) => z.object({
   schoolInfo: z.object({
     name: z.string().min(2, "School name must be at least 2 characters"),
     category: z.enum(["Primary", "Secondary", "Both"]),
@@ -20,7 +20,7 @@ export const registrationSchema = z.object({
       }),
     )
     .min(1, "Add at least one student")
-    .max(MAX_STUDENTS, `Max ${MAX_STUDENTS} students allowed`),
+    .max(maxStudents, `Max ${maxStudents} students allowed`),
   teachers: z.array(
     z.object({
       id: z.number(),
@@ -29,4 +29,4 @@ export const registrationSchema = z.object({
   ),
 });
 
-export type RegistrationForm = z.infer<typeof registrationSchema>;
+export type RegistrationForm = z.infer<ReturnType<typeof createRegistrationSchema>>;

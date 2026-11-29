@@ -25,13 +25,18 @@ import {
   downloadExcel,
   downloadWord,
 } from "@/components/pages/admin/exports/export";
+import Pagination from "@/components/ui/Pagination";
+
 import { useExportData } from "@/components/pages/admin/exports/useExportData";
+
+const schoolsPerPage = 10;
 
 export default function AdminExportPage() {
   const [exporting, setExporting] = useState<string | null>(null);
   const [exported, setExported] = useState<string | null>(null);
   const [exportFormat, setExportFormat] = useState("xlsx"); // 'csv' | 'xlsx' | 'docx'
   const [error, setError] = useState("");
+  const [schoolPage, setSchoolPage] = useState(0);
 
   // Event filter — shared via context
   const { events, selectedEventId, setSelectedEventId } = useEvent();
@@ -39,6 +44,10 @@ export default function AdminExportPage() {
   const { data, isPending: loading, isError, refetch } = useExportData(selectedEventId);
   const schools = data?.schools ?? [];
   const allStudents = data?.students ?? [];
+  const schoolPageCount = Math.ceil(schools.length / schoolsPerPage);
+  const currentSchoolPage = Math.min(schoolPage, Math.max(0, schoolPageCount - 1));
+  const schoolOffset = currentSchoolPage * schoolsPerPage;
+  const visibleSchools = schools.slice(schoolOffset, schoolOffset + schoolsPerPage);
 
   const handleExportAll = async () => {
     setExporting("all");
@@ -263,7 +272,10 @@ export default function AdminExportPage() {
                 <select
                   aria-label="Filter by event"
                   value={selectedEventId || ""}
-                  onChange={(e) => setSelectedEventId(e.target.value || null)}
+                  onChange={(e) => {
+                    setSelectedEventId(e.target.value || null);
+                    setSchoolPage(0);
+                  }}
                   className="appearance-none h-10 pl-4 pr-10 rounded-xl border border-brand-line bg-brand-wash text-brand-ink text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-md-primary/40 transition cursor-pointer"
                 >
                   <option value="">All Events</option>
@@ -389,10 +401,10 @@ export default function AdminExportPage() {
           </p>
         ) : (
           <div className="rounded-2xl overflow-hidden border border-brand-line bg-brand-surface">
-            {schools.map((school, idx) => (
+            {visibleSchools.map((school, idx) => (
               <div
                 key={school.id}
-                className={`flex items-center justify-between px-6 py-4 gap-4 hover:bg-brand-wash transition-colors ${idx !== schools.length - 1 ? "border-b border-brand-line" : ""}`}
+                className={`flex items-center justify-between px-6 py-4 gap-4 hover:bg-brand-wash transition-colors ${idx !== visibleSchools.length - 1 ? "border-b border-brand-line" : ""}`}
               >
                 <div className="flex items-center gap-4 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-brand-tint text-brand-primary flex items-center justify-center shrink-0 font-medium text-sm">
@@ -440,6 +452,11 @@ export default function AdminExportPage() {
             ))}
           </div>
         )}
+        <Pagination
+          page={currentSchoolPage}
+          pageCount={schoolPageCount}
+          onPageChange={setSchoolPage}
+        />
       </div>
     </div>
   );
