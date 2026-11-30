@@ -79,15 +79,15 @@ export default function EventDetailPage({ initialEvent }: { initialEvent?: Event
         <div>
           <figure>
             <img
-              src="/kidscon-school-event.jpg"
+              src="/kidscon-logo.png"
               width={1024}
               height={681}
               alt="Students, teachers, and families gathered at a KIDSCON event"
               className="aspect-[1.6] w-full rounded-2xl object-cover"
             />
-            <figcaption className="mt-3 text-[10px] text-brand-muted">
+            {/* <figcaption className="mt-3 text-[10px] text-brand-muted">
               A glimpse of a KIDSCON event.
-            </figcaption>
+            </figcaption> */}
           </figure>
           <section aria-labelledby="about-event" className="py-9">
             <h2

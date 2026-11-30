@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { SchoolActions } from "@/components/pages/admin/schools/SchoolActions";
-import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import {
   Table,
@@ -20,21 +19,21 @@ import type { SchoolSummary } from "@/types/database";
 interface RegisteredSchoolsTableProps {
   loading: boolean;
   schools: SchoolSummary[];
-  searchTerm: string;
-  verifiedOnly: boolean;
-  verifyingId: string | null;
-  handleVerifySchool: (school: SchoolSummary) => Promise<void>;
-  handleDeleteSchool: (school: SchoolSummary) => Promise<void>;
+  emptyMessage: string;
+  verifiedOnly?: boolean;
+  actions?: {
+    verifyingId: string | null;
+    onVerify: (school: SchoolSummary) => Promise<void>;
+    onDelete: (school: SchoolSummary) => Promise<void>;
+  };
 }
 
 export function RegisteredSchoolsTable({
   loading,
   schools,
-  searchTerm,
-  verifiedOnly,
-  verifyingId,
-  handleVerifySchool,
-  handleDeleteSchool,
+  emptyMessage,
+  verifiedOnly = false,
+  actions,
 }: RegisteredSchoolsTableProps) {
   const router = useRouter();
 
@@ -57,15 +56,13 @@ export function RegisteredSchoolsTable({
           <TableHead className="py-5 font-semibold text-center">
             Verification Status
           </TableHead>
-          <TableHead className="py-5 text-right font-semibold ">
-            Actions
-          </TableHead>
+          {actions && <TableHead className="py-5 text-right font-semibold">Actions</TableHead>}
         </TableRow>
       </TableHeader>
-      <TableBody>
+      <TableBody aria-busy={loading}>
         {loading ? (
           Array.from({ length: 5 }).map((_, i) => (
-            <TableRow key={`skeleton-${i}`}>
+            <TableRow key={`skeleton-${i}`} aria-hidden="true">
               <TableCell className="py-5">
                 <Skeleton className="h-6 w-48" />
               </TableCell>
@@ -87,22 +84,20 @@ export function RegisteredSchoolsTable({
               <TableCell className="py-5">
                 <Skeleton className="h-6 w-16 mx-auto" />
               </TableCell>
-              <TableCell className="py-5">
-                <Skeleton className="h-8 w-8 ml-auto rounded-full" />
-              </TableCell>
+              {actions && (
+                <TableCell className="py-5">
+                  <Skeleton className="h-8 w-8 ml-auto rounded-full" />
+                </TableCell>
+              )}
             </TableRow>
           ))
         ) : schools.length === 0 ? (
           <TableRow>
             <TableCell
-              colSpan={8}
+              colSpan={actions ? 8 : 7}
               className="py-10 text-center font-medium text-brand-muted"
             >
-              {searchTerm
-                ? `No schools found matching "${searchTerm}".`
-                : verifiedOnly
-                  ? "No schools have been verified for this selection."
-                  : "No schools have registered yet."}
+              {emptyMessage}
             </TableCell>
           </TableRow>
         ) : (
@@ -179,19 +174,21 @@ export function RegisteredSchoolsTable({
                     </span>
                   )}
                 </TableCell>
-                <TableCell className=" bg-brand-surface py-3 text-right transition-colors duration-200 group-hover:bg-brand-soft">
-                  <SchoolActions
-                    school={school}
-                    onDelete={() => void handleDeleteSchool(school)}
-                    onUnverify={
-                      isVerified
-                        ? () => void handleVerifySchool(school)
-                        : undefined
-                    }
-                    verificationBusy={verifyingId !== null}
-                    onVerify={() => void handleVerifySchool(school)}
-                  />
-                </TableCell>
+                {actions && (
+                  <TableCell className="bg-brand-surface py-3 text-right transition-colors duration-200 group-hover:bg-brand-soft">
+                    <SchoolActions
+                      school={school}
+                      onDelete={() => void actions.onDelete(school)}
+                      onUnverify={
+                        isVerified
+                          ? () => void actions.onVerify(school)
+                          : undefined
+                      }
+                      verificationBusy={actions.verifyingId !== null}
+                      onVerify={() => void actions.onVerify(school)}
+                    />
+                  </TableCell>
+                )}
               </TableRow>
             );
           })

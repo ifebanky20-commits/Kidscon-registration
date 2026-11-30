@@ -70,6 +70,13 @@ src/
 
 Start in `app/` to find a route. Follow its import into `components/pages/` for the screen, related components, hooks, and data access. Use `@/` for imports from `src/`, such as `@/components/ui/Button`. Site images live in `public/` and use root-relative URLs.
 
+| To change | Start here |
+| --- | --- |
+| School search, pagination, verification, or deletion | [useRegisteredSchools.ts](src/components/pages/admin/schools/useRegisteredSchools.ts) coordinates the list. [registeredSchools.ts](src/components/pages/admin/schools/registeredSchools.ts) defines the Supabase queries. |
+| Columns or filenames in the Export page downloads | [exportReports.ts](src/components/pages/admin/exports/exportReports.ts) defines each report. [export.ts](src/components/pages/admin/exports/export.ts) handles CSV, Excel, and Word downloads. |
+| Analytics totals, chart series, or written insights | [registrationAnalytics.ts](src/components/pages/admin/analysis/registrationAnalytics.ts) computes results. [useAnalyticsData.ts](src/components/pages/admin/analysis/useAnalyticsData.ts) loads the source data. |
+| The public registration form or submission | [RegistrationPage.tsx](src/components/pages/registration/RegistrationPage.tsx) composes the steps. [schema.ts](src/components/pages/registration/schema.ts) defines validation and [registration.ts](src/components/pages/registration/registration.ts) calls the registration RPC. |
+
 ## Commands
 
 - `npm run dev`: start the development server.

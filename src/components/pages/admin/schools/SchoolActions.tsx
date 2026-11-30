@@ -7,7 +7,7 @@ import { useId, useRef } from "react";
 import { Button } from "@/components/ui/Button";
 
 const actionClassName =
-  "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm cursor-pointer  focus-visible:bg-brand-soft  focus-visible:outline-none disabled:opacity-50 disabled:hover:bg-transparent";
+  "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text cursor-pointer  focus-visible:bg-brand-soft  focus-visible:outline-none disabled:opacity-50 disabled:hover:bg-transparent";
 
 export function SchoolActions({
   school,

@@ -42,6 +42,8 @@ async function getExportData(eventId: string | null, signal: AbortSignal) {
   };
 }
 
+export type ExportData = Awaited<ReturnType<typeof getExportData>>;
+
 export function useExportData(eventId: string | null) {
   return useQuery({
     queryKey: ["adminExport", eventId],

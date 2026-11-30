@@ -16,10 +16,10 @@ export const metadata: Metadata = {
     siteName: "KIDSCON",
     locale: "en_NG",
     images: siteOrigin ? [{
-      url: "/kidscon-social.jpg",
+      url: "/kidscon-logo.png",
       width: 1200,
       height: 630,
-      alt: "Students and teachers at a KIDSCON event",
+      alt: "Kidscon logo",
     }] : undefined,
   },
   twitter: { card: "summary_large_image" },
