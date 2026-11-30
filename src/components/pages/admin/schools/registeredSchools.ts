@@ -3,6 +3,8 @@ import { fetchAllPages } from "@/lib/fetchAllPages";
 
 export const registeredSchoolsKey = ["registeredSchools"] as const;
 export const schoolsPageSize = 10;
+export const schoolSummaryColumns =
+  "id, name, category, address, contact_person, phone, created_at, verified_at, events(name), students(count), teachers(count)";
 
 type SchoolFilters = {
   eventId: string | null;
@@ -15,7 +17,7 @@ function selectRegisteredSchools({ eventId, category, search, verifiedOnly }: Sc
   let query = supabase
     .from("schools")
     .select(
-      "id, name, category, address, contact_person, phone, created_at, verified_at, events(name), students(count), teachers(count)",
+      schoolSummaryColumns,
       { count: "exact" },
     )
     .order(verifiedOnly ? "verified_at" : "created_at", { ascending: false })

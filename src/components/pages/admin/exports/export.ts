@@ -117,3 +117,25 @@ export async function downloadWord(filename: string, title: string, headers: str
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
+
+export type ExportFormat = "csv" | "xlsx" | "docx";
+
+export async function downloadReport(
+  format: ExportFormat,
+  filename: string,
+  title: string,
+  headers: string[],
+  rows: unknown[][],
+) {
+  switch (format) {
+    case "csv":
+      downloadCsv(`${filename}.csv`, buildCsv(headers, rows));
+      break;
+    case "xlsx":
+      downloadExcel(`${filename}.xlsx`, headers, rows);
+      break;
+    case "docx":
+      await downloadWord(`${filename}.docx`, title, headers, rows);
+      break;
+  }
+}

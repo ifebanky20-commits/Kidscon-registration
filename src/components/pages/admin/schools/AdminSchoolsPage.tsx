@@ -1,43 +1,19 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarDays,
   ChevronDown,
-  Download,
   House,
   Search,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
 
-import { useEffect, useState } from "react";
-
+import { SchoolExportMenu } from "@/components/pages/admin/schools/SchoolExportMenu";
 import { RegisteredSchoolsTable } from "@/components/pages/admin/schools/RegisteredSchoolsTable";
-import { useEvent } from "@/components/pages/admin/events/event-context";
-import {
-  buildCsv,
-  downloadCsv,
-  downloadExcel,
-  downloadWord,
-} from "@/components/pages/admin/exports/export";
 import { Button } from "@/components/ui/Button";
 import Pagination from "@/components/ui/Pagination";
-import { supabase } from "@/lib/supabase";
-import type { SchoolSummary } from "@/types/database";
-import { deleteRegisteredSchool } from "@/components/pages/admin/schools/deleteRegisteredSchool";
-import {
-  dashboardQueryKey,
-  useDashboard,
-} from "@/components/pages/admin/dashboard/dashboardQuery";
-import {
-  getRegisteredSchoolsForExport,
-  getRegisteredSchoolsPage,
-  registeredSchoolsKey,
-  schoolsPageSize,
-  setSchoolVerification,
-} from "@/components/pages/admin/schools/registeredSchools";
-import { getErrorMessage } from "@/utils/error";
+import { useDashboard } from "@/components/pages/admin/dashboard/dashboardQuery";
+import { useRegisteredSchools } from "@/components/pages/admin/schools/useRegisteredSchools";
 import { Card, CardContent } from "@/components/ui/Card";
 
 export default function AdminSchoolsPage({
@@ -45,196 +21,31 @@ export default function AdminSchoolsPage({
 }: {
   verifiedOnly?: boolean;
 }) {
-  const queryClient = useQueryClient();
-
-  const [exportMenuOpen, setExportMenuOpen] = useState(false);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-
-  // Event filter — shared via context
-  const { events, selectedEventId, setSelectedEventId } = useEvent();
-
-  // Category filter
-  const [selectedCategory, setSelectedCategory] = useState("All");
-
-  const [page, setPage] = useState(0);
-
-  // Debounce search — reset to page 0 on new query
-  useEffect(() => {
-    const t = setTimeout(() => {
-      setDebouncedSearch(searchTerm);
-      setPage(0);
-    }, 350);
-    return () => clearTimeout(t);
-  }, [searchTerm]);
-
-  const { data: overview } = useDashboard(selectedEventId);
-  const [verifyingId, setVerifyingId] = useState<string | null>(null);
-
-  const handleVerifySchool = async (
-    school: Pick<SchoolSummary, "id" | "name" | "verified_at">,
-  ) => {
-    setVerifyingId(school.id);
-    try {
-      await setSchoolVerification(school.id, !school.verified_at);
-      if (verifiedOnly && schools.length === 1 && page > 0) {
-        setPage(page - 1);
-      }
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: registeredSchoolsKey }),
-        queryClient.invalidateQueries({ queryKey: dashboardQueryKey }),
-        queryClient.invalidateQueries({
-          queryKey: ["registrationConfirmation", school.id],
-        }),
-      ]);
-    } catch (err) {
-      toast.error(
-        getErrorMessage(err) || "Couldn’t update school verification.",
-      );
-    } finally {
-      setVerifyingId(null);
-    }
-  };
-
-  const filters = {
-    eventId: selectedEventId,
-    category: selectedCategory,
-    verifiedOnly,
-  };
   const {
-    data: schoolsData,
-    isLoading: loading,
+    events,
+    selectedEventId,
+    setSelectedEventId,
+    searchTerm,
+    setSearchTerm,
+    debouncedSearch,
+    selectedCategory,
+    setSelectedCategory,
+    page,
+    setPage,
+    schoolsData,
+    schools,
+    totalCount,
+    pageCount,
+    pageUnavailable,
+    loading,
     isError,
-    error,
     refetch,
-  } = useQuery({
-    queryKey: [
-      ...registeredSchoolsKey,
-      page,
-      debouncedSearch,
-      selectedEventId,
-      selectedCategory,
-      verifiedOnly,
-    ],
-    queryFn: ({ signal }) =>
-      getRegisteredSchoolsPage(
-        { ...filters, search: debouncedSearch },
-        page,
-        signal,
-      ),
-    refetchInterval: 30_000,
-    refetchOnWindowFocus: true,
-  });
-
-  const schools = schoolsData?.schools || [];
-  const totalCount = schoolsData?.totalCount || 0;
-  const pageCount = Math.max(1, Math.ceil(totalCount / schoolsPageSize));
-
-  const pageUnavailable =
-    page > 0 &&
-    ((error && "code" in error && error.code === "PGRST103") ||
-      (schoolsData && page >= pageCount));
-
-  // Real-time subscriptions
-  useEffect(() => {
-    const channel = supabase
-      .channel("registered-schools-changes")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "schools" },
-        () => queryClient.invalidateQueries({ queryKey: registeredSchoolsKey }),
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "students" },
-        () => queryClient.invalidateQueries({ queryKey: registeredSchoolsKey }),
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "teachers" },
-        () => queryClient.invalidateQueries({ queryKey: registeredSchoolsKey }),
-      )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [queryClient]);
-
-  const handleDeleteSchool = async (
-    school: Pick<SchoolSummary, "id" | "name">,
-  ) => {
-    if (
-      !window.confirm(
-        `Delete "${school.name}" and all its student/teacher records? This cannot be undone.`,
-      )
-    )
-      return;
-    try {
-      await deleteRegisteredSchool(school.id);
-
-      const newTotal = totalCount - 1;
-      const newPageCount = Math.max(1, Math.ceil(newTotal / schoolsPageSize));
-      const safePage = Math.min(page, newPageCount - 1);
-      setPage(safePage);
-      toast.success(`"${school.name}" deleted successfully.`);
-    } catch (err) {
-      console.error("Delete failed:", err);
-      toast.error(
-        `Failed to delete: ${getErrorMessage(err) || JSON.stringify(err)}`,
-      );
-    } finally {
-      void queryClient.invalidateQueries({ queryKey: registeredSchoolsKey });
-      void queryClient.invalidateQueries({ queryKey: dashboardQueryKey });
-    }
-  };
-
-  const handleExportSchools = async (format: "csv" | "xlsx" | "docx") => {
-    // Export ALL schools for selected event + category (not just current page)
-    try {
-      const allSchools = await getRegisteredSchoolsForExport(filters);
-      const headers = [
-        "School Name",
-        "Category",
-        "Contact Person",
-        "Phone",
-        "Address",
-        "Total Students",
-        "Total Teachers",
-        "Registered On",
-      ];
-      const rows = allSchools.map((s) => [
-        s.name,
-        s.category || "",
-        s.contact_person || "",
-        s.phone || "",
-        s.address || "",
-        s.students[0]?.count || 0,
-        s.teachers[0]?.count || 0,
-        new Date(s.created_at).toLocaleDateString(),
-      ]);
-      const date = new Date().toISOString().slice(0, 10);
-      if (format === "csv") {
-        downloadCsv(
-          `kidscon_registered_schools_${date}.csv`,
-          buildCsv(headers, rows),
-        );
-      } else if (format === "xlsx") {
-        downloadExcel(`kidscon_registered_schools_${date}.xlsx`, headers, rows);
-      } else {
-        await downloadWord(
-          `kidscon_registered_schools_${date}.docx`,
-          "Registered Schools Report",
-          headers,
-          rows,
-        );
-      }
-      toast.success("Export completed successfully!");
-    } catch (err) {
-      console.error("Export failed:", err);
-      toast.error("Failed to export. Please try again.");
-    }
-  };
+    verifyingId,
+    handleVerifySchool,
+    handleDeleteSchool,
+    handleExportSchools,
+  } = useRegisteredSchools(verifiedOnly);
+  const { data: overview } = useDashboard(selectedEventId);
 
   return (
     <div className="space-y-7 pb-12 motion-safe:animate-enter [--enter-y:1rem] duration-500 ease-md">
@@ -371,70 +182,10 @@ export default function AdminSchoolsPage({
             />
           </label>
 
-          {/* Export Action Menu Dropdown */}
-          <div className="relative shrink-0">
-            <Button
-              onClick={() => setExportMenuOpen(!exportMenuOpen)}
-              variant="outline"
-              className="h-11 gap-2 rounded-xl border-brand-line px-4 text-brand-ink hover:bg-brand-soft"
-              disabled={loading || totalCount === 0}
-              aria-expanded={exportMenuOpen}
-              aria-haspopup="menu"
-            >
-              <Download size={16} className="text-brand-primary" />
-              <span>Export</span>
-              <ChevronDown size={14} className="text-brand-muted" />
-            </Button>
-            {exportMenuOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-20"
-                  onClick={() => setExportMenuOpen(false)}
-                />
-                <div
-                  role="menu"
-                  className="absolute right-0 z-30 mt-2 w-56 rounded-2xl border border-brand-line bg-brand-surface py-2 shadow-xl motion-safe:animate-enter [--enter-y:-0.5rem] duration-200"
-                >
-                  <p className="border-b border-brand-line px-4 pb-2 text-[10px] font-medium uppercase tracking-[0.15em] text-brand-muted">
-                    Choose a file format
-                  </p>
-                  <button
-                    role="menuitem"
-                    onClick={() => {
-                      handleExportSchools("xlsx");
-                      setExportMenuOpen(false);
-                    }}
-                    className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-brand-ink transition hover:bg-brand-soft"
-                  >
-                    <span className="h-2 w-2 rounded-full bg-brand-primary" />
-                    Microsoft Excel (.xlsx)
-                  </button>
-                  <button
-                    role="menuitem"
-                    onClick={() => {
-                      handleExportSchools("docx");
-                      setExportMenuOpen(false);
-                    }}
-                    className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-brand-ink transition hover:bg-brand-soft"
-                  >
-                    <span className="h-2 w-2 rounded-full bg-brand-accent" />
-                    Microsoft Word (.docx)
-                  </button>
-                  <button
-                    role="menuitem"
-                    onClick={() => {
-                      handleExportSchools("csv");
-                      setExportMenuOpen(false);
-                    }}
-                    className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-brand-ink transition hover:bg-brand-soft"
-                  >
-                    <span className="h-2 w-2 rounded-full bg-brand-orange" />
-                    Standard CSV (.csv)
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
+          <SchoolExportMenu
+            disabled={loading || totalCount === 0}
+            onExport={handleExportSchools}
+          />
         </div>
       </div>
 
@@ -474,10 +225,18 @@ export default function AdminSchoolsPage({
           <RegisteredSchoolsTable
             loading={loading}
             schools={schools}
-            searchTerm={searchTerm}
-            verifyingId={verifyingId}
-            handleVerifySchool={handleVerifySchool}
-            handleDeleteSchool={handleDeleteSchool}
+            emptyMessage={
+              searchTerm
+                ? `No schools found matching "${searchTerm}".`
+                : verifiedOnly
+                  ? "No schools have been verified for this selection."
+                  : "No schools have registered yet."
+            }
+            actions={{
+              verifyingId,
+              onVerify: handleVerifySchool,
+              onDelete: handleDeleteSchool,
+            }}
             verifiedOnly={verifiedOnly}
           />
         </div>
